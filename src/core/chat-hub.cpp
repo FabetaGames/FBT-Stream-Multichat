@@ -1,0 +1,211 @@
+#include "core/chat-hub.hpp"
+#include "core/json-lite.hpp"
+#include "core/log.hpp"
+
+#include <chrono>
+
+namespace uc {
+
+namespace {
+constexpr size_t kMaxPayload = 512 * 1024;
+}
+
+ChatHub::ChatHub(LocalServer &server) : server_(server) {}
+
+int64_t ChatHub::now_ms()
+{
+	using namespace std::chrono;
+	return duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count();
+}
+
+void ChatHub::set_history_size(size_t n)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	history_size_ = n;
+	while (history_.size() > history_size_)
+		history_.pop_front();
+}
+
+void ChatHub::set_sources(const std::vector<SourceInfo> &sources)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	std::map<std::string, SourceInfo> next;
+	source_order_.clear();
+	for (const auto &s : sources) {
+		SourceInfo info = s;
+		auto old = sources_.find(s.id);
+		if (old != sources_.end() && s.state != "disabled" && old->second.platform == s.platform) {
+			info.state = old->second.state;
+			info.last_seen_ms = old->second.last_seen_ms;
+		}
+		next[s.id] = info;
+		source_order_.push_back(s.id);
+	}
+	sources_.swap(next);
+	broadcast_sources_locked();
+}
+
+void ChatHub::set_source_state(const std::string &source_id, const std::string &state)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	auto it = sources_.find(source_id);
+	if (it == sources_.end() || it->second.state == state)
+		return;
+	it->second.state = state;
+	broadcast_sources_locked();
+}
+
+void ChatHub::touch_locked(const std::string &source_id, const std::string &state)
+{
+	auto it = sources_.find(source_id);
+	if (it == sources_.end())
+		return;
+	it->second.last_seen_ms = now_ms();
+	if (it->second.state != state) {
+		it->second.state = state;
+		broadcast_sources_locked();
+	}
+}
+
+void ChatHub::ingest_collector(const std::string &source_id, const std::string &payload)
+{
+	if (payload.size() > kMaxPayload || !json::is_object(payload))
+		return;
+
+	std::string type = json::get_string(payload, "t");
+	if (type == "chat") {
+		std::string m = json::get_raw(payload, "m");
+		if (m.empty() || m[0] != '{')
+			return;
+		publish_chat(source_id, m);
+	} else if (type == "delete") {
+		std::string d = json::get_raw(payload, "d");
+		if (d.empty())
+			return;
+		std::lock_guard<std::mutex> lock(mutex_);
+		auto it = sources_.find(source_id);
+		if (it == sources_.end())
+			return;
+		server_.broadcast("{\"t\":\"delete\",\"sourceId\":" + json::quote(source_id) +
+				  ",\"platform\":" + json::quote(it->second.platform) + ",\"d\":" + d + "}");
+	} else if (type == "status") {
+		std::string s = json::get_string(payload, "s");
+		std::lock_guard<std::mutex> lock(mutex_);
+		/* A loaded page counts as connected; chat flowing upgrades it to live. */
+		auto it = sources_.find(source_id);
+		if (it == sources_.end())
+			return;
+		std::string next = it->second.state == "live" ? "live" : "connected";
+		if (s == "error" || s == "waiting")
+			next = s;
+		touch_locked(source_id, next);
+	}
+}
+
+void ChatHub::publish_chat(const std::string &source_id, const std::string &message_json)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	auto it = sources_.find(source_id);
+	if (it == sources_.end() || it->second.state == "disabled")
+		return;
+
+	std::string envelope = "{\"t\":\"chat\",\"id\":" + std::to_string(next_id_++) +
+			       ",\"ts\":" + std::to_string(now_ms()) + ",\"sourceId\":" + json::quote(source_id) +
+			       ",\"platform\":" + json::quote(it->second.platform) +
+			       ",\"label\":" + json::quote(it->second.label) + ",\"m\":" + message_json + "}";
+
+	history_.push_back(envelope);
+	while (history_.size() > history_size_)
+		history_.pop_front();
+
+	touch_locked(source_id, "live");
+	server_.broadcast(envelope);
+}
+
+void ChatHub::clear()
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	history_.clear();
+	server_.broadcast("{\"t\":\"clear\"}");
+}
+
+void ChatHub::expire_stale(int64_t now, int64_t timeout_ms)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	bool changed = false;
+	for (auto &kv : sources_) {
+		SourceInfo &s = kv.second;
+		if (s.native || s.state == "disabled" || s.state == "waiting" || s.state == "offline")
+			continue;
+		if (s.last_seen_ms && now - s.last_seen_ms > timeout_ms) {
+			s.state = "offline";
+			changed = true;
+		}
+	}
+	if (changed)
+		broadcast_sources_locked();
+}
+
+std::string ChatHub::sources_json_locked() const
+{
+	std::string out = "{\"t\":\"sources\",\"items\":[";
+	bool first = true;
+	for (const auto &id : source_order_) {
+		auto it = sources_.find(id);
+		if (it == sources_.end())
+			continue;
+		const SourceInfo &s = it->second;
+		if (!first)
+			out += ",";
+		first = false;
+		out += "{\"id\":" + json::quote(s.id) + ",\"platform\":" + json::quote(s.platform) +
+		       ",\"label\":" + json::quote(s.label) + ",\"state\":" + json::quote(s.state) +
+		       ",\"native\":" + (s.native ? "true" : "false") + "}";
+	}
+	out += "]}";
+	return out;
+}
+
+void ChatHub::broadcast_sources_locked()
+{
+	server_.broadcast(sources_json_locked());
+}
+
+void ChatHub::handle_viewer_open(LocalServer::ClientId) {}
+
+void ChatHub::handle_viewer_message(LocalServer::ClientId id, const std::string &text)
+{
+	if (text.size() > 4096 || !json::is_object(text))
+		return;
+	std::string type = json::get_string(text, "t");
+	if (type == "hello") {
+		std::string history = "{\"t\":\"history\",\"items\":[";
+		std::string sources;
+		{
+			std::lock_guard<std::mutex> lock(mutex_);
+			bool first = true;
+			for (const auto &h : history_) {
+				if (!first)
+					history += ",";
+				first = false;
+				history += h;
+			}
+			sources = sources_json_locked();
+		}
+		history += "]}";
+		server_.send(id, sources);
+		server_.send(id, history);
+	} else if (type == "cmd") {
+		std::string cmd = json::get_string(text, "cmd");
+		std::string source_id = json::get_string(text, "sourceId");
+		if (cmd == "clear") {
+			clear();
+		} else if ((cmd == "openConnections" || cmd == "reload" || cmd == "settings") && on_command_) {
+			on_command_(cmd, source_id);
+		}
+	}
+}
+
+void ChatHub::handle_viewer_close(LocalServer::ClientId) {}
+
+} // namespace uc

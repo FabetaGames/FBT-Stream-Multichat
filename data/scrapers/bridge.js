@@ -1,0 +1,185 @@
+/*
+ * Chat Unificado - collector bridge.
+ *
+ * Injected by the plugin into every chat page opened in the "Chat connections"
+ * dock, before the platform reader. It provides the small part of the
+ * chrome.runtime extension API that Social Stream Ninja readers use, and
+ * forwards what they capture to the plugin through the page title
+ * (see src/ui/title-relay.hpp for the frame format).
+ */
+(function () {
+	"use strict";
+	if (window.__OCU_BRIDGE) return;
+	window.__OCU_BRIDGE = true;
+
+	var cfg = window.__OCU_CFG || {};
+	var MAX_CHUNK = 3000; /* Chromium keeps at most 4096 title characters */
+	var seq = Date.now() * 1000;
+
+	/* ---------- transport ---------- */
+
+	function toBase64(text) {
+		var bytes = new TextEncoder().encode(text);
+		var binary = "";
+		for (var i = 0; i < bytes.length; i += 0x8000) {
+			binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+		}
+		return btoa(binary);
+	}
+
+	function post(payload) {
+		var data;
+		try {
+			data = toBase64(JSON.stringify(payload));
+		} catch (e) {
+			return;
+		}
+		var total = Math.max(1, Math.ceil(data.length / MAX_CHUNK));
+		if (total > 256) return; /* refuse absurdly large payloads (~750 KB) */
+		var id = ++seq;
+		for (var i = 0; i < total; i++) {
+			document.title = "OCU1|" + id + "|" + i + "|" + total + "|" + data.substr(i * MAX_CHUNK, MAX_CHUNK);
+		}
+	}
+	window.__OCU_POST = post;
+
+	/* ---------- YouTube: channel /live page -> popout chat ---------- */
+
+	if (/(^|\.)youtube\.com$/.test(location.hostname)) {
+		if (location.pathname === "/watch") {
+			var v = new URLSearchParams(location.search).get("v");
+			if (v) {
+				location.replace("https://www.youtube.com/live_chat?is_popout=1&v=" + encodeURIComponent(v));
+				return;
+			}
+		}
+		if (location.pathname !== "/live_chat") {
+			/* Channel is not live right now: check again in a minute. */
+			post({ t: "status", s: "waiting", url: location.href });
+			setTimeout(function () { location.reload(); }, 60000);
+			return;
+		}
+	}
+
+	/* ---------- keep the page "visible" while its dock tab is hidden ---------- */
+
+	try {
+		Object.defineProperty(document, "hidden", { configurable: true, get: function () { return false; } });
+		Object.defineProperty(document, "visibilityState", { configurable: true, get: function () { return "visible"; } });
+		document.addEventListener("visibilitychange", function (e) { e.stopImmediatePropagation(); }, true);
+	} catch (e) {}
+
+	/* requestAnimationFrame stops in hidden browsers; fall back to a timer so list renderers keep going. */
+	try {
+		var nativeRaf = window.requestAnimationFrame.bind(window);
+		var nativeCaf = window.cancelAnimationFrame.bind(window);
+		var rafHandles = {};
+		var rafNext = 1;
+		window.requestAnimationFrame = function (cb) {
+			var handle = rafNext++;
+			var done = false;
+			var entry = {};
+			var fire = function (ts) {
+				if (done) return;
+				done = true;
+				delete rafHandles[handle];
+				clearTimeout(entry.timer);
+				nativeCaf(entry.raf);
+				cb(ts);
+			};
+			entry.raf = nativeRaf(fire);
+			entry.timer = setTimeout(function () { fire(performance.now()); }, 250);
+			rafHandles[handle] = entry;
+			return handle;
+		};
+		window.cancelAnimationFrame = function (handle) {
+			var entry = rafHandles[handle];
+			if (!entry) return;
+			delete rafHandles[handle];
+			clearTimeout(entry.timer);
+			nativeCaf(entry.raf);
+		};
+	} catch (e) {}
+
+	/* ---------- chrome.runtime shim for Social Stream Ninja readers ---------- */
+
+	var settings = {
+		textonlymode: false,
+		captureevents: true,
+		capturejoinedevent: false,
+		showviewercount: false,
+		hypemode: false
+	};
+	var listeners = [];
+
+	function respond(cb, value) {
+		if (typeof cb !== "function") return;
+		setTimeout(function () {
+			try { cb(value); } catch (e) {}
+		}, 0);
+	}
+
+	function handle(msg, cb) {
+		if (!msg || typeof msg !== "object") return respond(cb, null);
+		if (msg.getSettings) return respond(cb, { state: true, streamID: "", settings: settings });
+		if (msg.message) {
+			var list = Array.isArray(msg.message) ? msg.message : [msg.message];
+			for (var i = 0; i < list.length; i++) {
+				var m = list[i];
+				if (m && typeof m === "object") post({ t: "chat", m: m });
+			}
+			return respond(cb, true);
+		}
+		if (msg.delete) {
+			post({ t: "delete", d: msg.delete });
+			return respond(cb, true);
+		}
+		respond(cb, null);
+	}
+
+	var runtime = {
+		id: "unified-chat-bridge",
+		lastError: undefined,
+		sendMessage: function (a, b, c, d) {
+			/* sendMessage(message, cb) | sendMessage(extensionId, message, cb) | (..., options, cb) */
+			var msg, cb;
+			if (typeof a === "string" && b !== undefined && typeof b !== "function") {
+				msg = b;
+				cb = typeof c === "function" ? c : d;
+			} else {
+				msg = a;
+				cb = typeof b === "function" ? b : c;
+			}
+			handle(msg, cb);
+		},
+		onMessage: {
+			addListener: function (fn) { if (typeof fn === "function") listeners.push(fn); },
+			removeListener: function (fn) { listeners = listeners.filter(function (x) { return x !== fn; }); },
+			hasListener: function (fn) { return listeners.indexOf(fn) !== -1; }
+		},
+		getURL: function () { return ""; },
+		connect: function () {
+			var noop = { addListener: function () {}, removeListener: function () {} };
+			return { postMessage: function () {}, disconnect: function () {}, onMessage: noop, onDisconnect: noop };
+		}
+	};
+
+	try {
+		if (!window.chrome) window.chrome = {};
+		Object.defineProperty(window.chrome, "runtime", { configurable: true, enumerable: true, get: function () { return runtime; } });
+	} catch (e) {
+		try { window.chrome.runtime = runtime; } catch (e2) {}
+	}
+
+	/* Push the settings the reader would get from the extension popup. */
+	setTimeout(function () {
+		listeners.forEach(function (fn) {
+			try { fn({ settings: settings }, {}, function () {}); } catch (e) {}
+		});
+	}, 1500);
+
+	/* ---------- status heartbeat ---------- */
+
+	post({ t: "status", s: "ready", url: location.href });
+	setInterval(function () { post({ t: "status", s: "ready" }); }, 20000);
+})();

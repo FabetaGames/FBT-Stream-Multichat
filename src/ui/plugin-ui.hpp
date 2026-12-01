@@ -1,0 +1,73 @@
+#pragma once
+
+#include "core/chat-hub.hpp"
+#include "core/local-server.hpp"
+#include "core/twitch-irc.hpp"
+#include "settings.hpp"
+
+#include <QObject>
+#include <QPointer>
+#include <QTimer>
+
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+class QCefWidget;
+class QLabel;
+class QWidget;
+struct QCef;
+struct QCefCookieManager;
+
+namespace uc {
+
+class ConnectionsDock;
+
+class Controller : public QObject {
+	Q_OBJECT
+
+public:
+	static Controller &instance();
+
+	void startCore();   /* obs_module_load: local server + native connectors, before scenes load */
+	void createDocks(); /* obs_module_load: so OBS can restore their layout */
+	void start();       /* OBS finished loading: browser panels and collectors */
+	void shutdown();    /* OBS exiting */
+
+	int port() const { return settings_.port; }
+	void openSettings();
+
+private:
+	Controller();
+	void applyCore(const PluginSettings &next, bool initial);
+	void applyUi();
+	void handleCommand(const std::string &cmd, const std::string &source_id);
+	void ensureCollectorsStarted();
+	void showConnections(const std::string &source_id);
+	std::string readDataFile(const std::string &relative);
+	std::string buildCollectorScript(const SourceConfig &c, const std::string &url);
+	void loadChatView();
+
+	PluginSettings settings_;
+	LocalServer server_;
+	ChatHub hub_{server_};
+	std::vector<std::unique_ptr<TwitchIrc>> twitch_;
+	std::map<std::string, std::string> file_cache_;
+	std::vector<SourceConfig> collectorSources_;
+	std::string chatUrl_;
+	bool coreStarted_ = false;
+
+	QCef *cef_ = nullptr;
+	QCefCookieManager *cookies_ = nullptr;
+	QPointer<QWidget> chatDock_;
+	QPointer<QWidget> connectionsHolder_;
+	QPointer<ConnectionsDock> connections_;
+	QCefWidget *chatView_ = nullptr;
+	QLabel *chatMessage_ = nullptr;
+	QTimer staleTimer_;
+	bool started_ = false;
+	bool docksAdded_ = false;
+};
+
+} // namespace uc

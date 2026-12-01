@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>FBT Stream Multichat</title>
+<style>
+	:root {
+		--bg: #1f1f23; --panel: #2a2a30; --line: #3a3a42; --text: #e8e8ee; --muted: #9a9aa6; --accent: #5b8cff;
+		--font: 13px;
+	}
+	html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
+	body { font: var(--font)/1.4 "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif; display: flex; flex-direction: column; overflow: hidden; }
+	button { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 2px 8px; cursor: pointer; }
+	button:hover { border-color: var(--accent); }
+
+	#bar { display: flex; align-items: center; gap: 4px; padding: 5px 6px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+	#chips { display: flex; gap: 4px; flex-wrap: wrap; flex: 1 1 auto; min-width: 0; }
+	.chip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px 1px 3px; border-radius: 999px; background: var(--panel);
+		border: 1px solid var(--line); cursor: pointer; user-select: none; font-size: 11px; max-width: 170px; }
+	.chip .tag { font-size: 9px; font-weight: 800; padding: 1px 5px; border-radius: 999px; }
+	.chip .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: 0 0 auto; }
+	.chip[data-state="live"] .dot { background: #3ddc84; }
+	.chip[data-state="connected"] .dot { background: #8bd3ff; }
+	.chip[data-state="waiting"] .dot { background: #f5c451; }
+	.chip[data-state="offline"] .dot, .chip[data-state="error"] .dot { background: #ff5c5c; }
+	.chip.muted { opacity: 0.4; }
+	.tools { display: flex; gap: 3px; }
+
+	#banner { display: none; padding: 6px 8px; background: #3b3220; color: #ffd98a; font-size: 12px; border-bottom: 1px solid #5a4a26; }
+	#banner button { margin-left: 6px; }
+
+	#list { flex: 1 1 auto; overflow-y: auto; padding: 4px 0; }
+	#empty { color: var(--muted); text-align: center; padding: 30px 16px; display: none; }
+	#empty button { margin-top: 10px; }
+
+	.msg { display: flex; gap: 7px; padding: 4px 8px; align-items: flex-start; overflow-wrap: anywhere; }
+	.msg:hover { background: rgba(255,255,255,0.03); }
+	.msg.donation { background: rgba(255, 200, 60, 0.10); border-left: 3px solid #ffc83c; }
+	.msg.member { border-left: 3px solid #3ddc84; }
+	.msg.event { background: rgba(150, 100, 255, 0.10); border-left: 3px solid #9b6bff; }
+	.msg.hidden { display: none; }
+	.avatar { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; }
+	.body { min-width: 0; flex: 1 1 auto; }
+	.head { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+	.ptag { font-size: 9px; font-weight: 800; padding: 1px 5px; border-radius: 4px; }
+	.badge { height: 14px; }
+	.badge-text { font-size: 9px; font-weight: 700; padding: 0 4px; border-radius: 3px; background: #444; }
+	.badge-broadcaster { background: #b3261e; } .badge-moderator { background: #1f7a1f; } .badge-vip { background: #a01890; }
+	.name { font-weight: 700; }
+	.donation-amount { font-size: 11px; font-weight: 800; color: #111; background: #ffd34d; padding: 0 6px; border-radius: 4px; }
+	.time { color: var(--muted); font-size: 10px; margin-left: auto; }
+	.content { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 10; overflow: hidden; }
+	.msg.expanded .content { -webkit-line-clamp: unset; display: block; }
+	.content img.emote { height: 22px; vertical-align: middle; }
+	.content-img { display: block; max-width: 100%; max-height: 120px; margin-top: 3px; border-radius: 4px; }
+
+	#more { display: none; position: absolute; left: 50%; transform: translateX(-50%); bottom: 10px; background: var(--accent); border: 0; color: #fff; border-radius: 999px; padding: 4px 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.5); }
+	#offline { display: none; text-align: center; padding: 3px; font-size: 11px; background: #4a2020; color: #ffb3b3; }
+</style>
+</head>
+<body>
+<div id="offline">Reconectando ao plugin…</div>
+<div id="bar">
+	<div id="chips"></div>
+	<div class="tools">
+		<button id="btn-conn" title="Abrir as conexões (login nas plataformas)">Conexões</button>
+		<button id="btn-settings" title="Configurar fontes de chat">&#9881;</button>
+		<button id="btn-clear" title="Limpar o chat (dock e overlays)">&#10005;</button>
+	</div>
+</div>
+<div id="banner"></div>
+<div id="list"></div>
+<div id="empty">
+	<div>Nenhuma fonte de chat configurada.</div>
+	<button id="btn-empty-settings">Adicionar fontes</button>
+</div>
+<button id="more">&#8595; novas mensagens</button>
+<script src="common.js"></script>
+<script>
+(function () {
+	var MAX_ROWS = 400;
+	var list = document.getElementById("list");
+	var chips = document.getElementById("chips");
+	var banner = document.getElementById("banner");
+	var more = document.getElementById("more");
+	var opts = { avatars: true, icons: true, badges: true, time: true };
+	var muted = {};
+	var sources = [];
+	var waitingSince = {};
+	try { muted = JSON.parse(localStorage.getItem("uc-muted") || "{}") || {}; } catch (e) {}
+
+	var conn = UC.connect({
+		onOpen: function () { document.getElementById("offline").style.display = "none"; },
+		onClose: function () { document.getElementById("offline").style.display = "block"; },
+		onMessage: function (data) {
+			if (data.t === "chat") add(data);
+			else if (data.t === "history") { list.textContent = ""; data.items.forEach(add); scrollDown(); }
+			else if (data.t === "sources") { sources = data.items || []; renderChips(); }
+			else if (data.t === "delete") UC.applyDelete(list, data);
+			else if (data.t === "clear") list.textContent = "";
+		}
+	});
+
+	function atBottom() { return list.scrollHeight - list.scrollTop - list.clientHeight < 40; }
+	function scrollDown() { list.scrollTop = list.scrollHeight; more.style.display = "none"; }
+	list.addEventListener("scroll", function () { if (atBottom()) more.style.display = "none"; });
+	more.onclick = scrollDown;
+
+	function add(env) {
+		if (!UC.displayable(env, true)) return;
+		var follow = atBottom();
+		var el = UC.renderMessage(env, opts);
+		if (muted[env.sourceId]) el.classList.add("hidden");
+		el.addEventListener("click", function () { el.classList.toggle("expanded"); });
+		list.appendChild(el);
+		while (list.children.length > MAX_ROWS) list.removeChild(list.firstChild);
+		if (follow) scrollDown();
+		else more.style.display = "block";
+	}
+
+	var STATE_TEXT = { live: "recebendo mensagens", connected: "conectado, aguardando mensagens", waiting: "aguardando (página ainda não carregou ou live não começou)", offline: "sem sinal da página", error: "erro: confira o canal/link", disabled: "desativado" };
+
+	function renderChips() {
+		chips.textContent = "";
+		document.getElementById("empty").style.display = sources.length ? "none" : "block";
+		sources.forEach(function (s) {
+			var p = UC.platform(s.platform);
+			var chip = document.createElement("span");
+			chip.className = "chip" + (muted[s.id] ? " muted" : "");
+			chip.dataset.state = s.state;
+			chip.title = p.name + " — " + s.label + "\n" + (STATE_TEXT[s.state] || s.state) +
+				"\nClique: mostrar/ocultar no dock • Clique duplo: abrir a conexão";
+			var dot = document.createElement("span"); dot.className = "dot";
+			var tag = document.createElement("span"); tag.className = "tag"; tag.textContent = p.tag;
+			tag.style.background = p.color; tag.style.color = p.dark ? "#111" : "#fff";
+			var lbl = document.createElement("span"); lbl.className = "lbl"; lbl.textContent = s.label;
+			chip.appendChild(dot); chip.appendChild(tag); chip.appendChild(lbl);
+			chip.onclick = function () { toggleMute(s.id); };
+			chip.ondblclick = function () { if (!s.native) conn.send({ t: "cmd", cmd: "openConnections", sourceId: s.id }); };
+			chips.appendChild(chip);
+			if (s.state === "waiting" && !s.native) waitingSince[s.id] = waitingSince[s.id] || Date.now();
+			else delete waitingSince[s.id];
+		});
+		updateBanner();
+	}
+
+	function toggleMute(id) {
+		if (muted[id]) delete muted[id]; else muted[id] = 1;
+		try { localStorage.setItem("uc-muted", JSON.stringify(muted)); } catch (e) {}
+		list.querySelectorAll('.msg[data-source="' + CSS.escape(id) + '"]').forEach(function (el) {
+			el.classList.toggle("hidden", !!muted[id]);
+		});
+		renderChips();
+	}
+
+	function updateBanner() {
+		var now = Date.now();
+		var stuck = sources.filter(function (s) {
+			return !s.native && ((s.state === "waiting" && waitingSince[s.id] && now - waitingSince[s.id] > 25000) || s.state === "offline" || s.state === "error");
+		});
+		if (!stuck.length) { banner.style.display = "none"; return; }
+		banner.textContent = "Sem chat de: " + stuck.map(function (s) { return s.label; }).join(", ") +
+			". Abra as Conexões para fazer login ou conferir a página.";
+		var b = document.createElement("button");
+		b.textContent = "Abrir";
+		b.onclick = function () { conn.send({ t: "cmd", cmd: "openConnections", sourceId: stuck[0].id }); };
+		banner.appendChild(b);
+		banner.style.display = "block";
+	}
+	setInterval(updateBanner, 5000);
+
+	document.getElementById("btn-conn").onclick = function () { conn.send({ t: "cmd", cmd: "openConnections" }); };
+	document.getElementById("btn-settings").onclick = function () { conn.send({ t: "cmd", cmd: "settings" }); };
+	document.getElementById("btn-empty-settings").onclick = function () { conn.send({ t: "cmd", cmd: "settings" }); };
+	document.getElementById("btn-clear").onclick = function () { conn.send({ t: "cmd", cmd: "clear" }); };
+})();
+</script>
+</body>
+</html>
