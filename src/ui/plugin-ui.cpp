@@ -288,6 +288,8 @@ void Controller::applyCore(const PluginSettings &next, bool initial)
 		info.platform = c.platform;
 		info.label = !c.label.empty() ? c.label : (!c.target.empty() ? c.target : p->name);
 		info.native = p->native;
+		if (c.platform == "twitch")
+			info.login = TwitchIrc::normalize_channel(c.target);
 		infos.push_back(info);
 
 		if (p->native) {
@@ -324,6 +326,7 @@ void Controller::applyUi()
 		if (spec.url.empty())
 			hub_.set_source_state(c.id, "error");
 	}
+	connections_->setSummaryUrl("http://127.0.0.1:" + std::to_string(settings_.port) + "/status.html");
 	connections_->setCollectors(collectors);
 	ensureCollectorsStarted();
 }

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>FBT Stream Multichat - Plataformas</title>
+<style>
+	:root { --bg: #1f1f23; --panel: #2a2a30; --line: #3a3a42; --text: #e8e8ee; --muted: #9a9aa6; --accent: #5b8cff; --font: 14px; }
+	html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
+	body { font: var(--font)/1.35 "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif; overflow-x: hidden; }
+	body.transparent, body.transparent html { background: transparent; }
+	body.transparent { text-shadow: 0 0 2px #000, 1px 1px 2px #000; }
+	button { font: inherit; font-size: 12px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 1px 7px; cursor: pointer; }
+	button:hover { border-color: var(--accent); }
+
+	#top { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+	#total { flex: 1 1 auto; font-weight: 700; }
+	#total small { font-weight: 400; color: var(--muted); }
+	body.transparent #top { display: none; }
+
+	#list { padding: 4px 0; }
+	.row { display: flex; align-items: center; gap: calc(var(--font) * 0.6); padding: calc(var(--font) * 0.35) 10px; cursor: pointer; }
+	.row:hover { background: rgba(255,255,255,0.04); }
+	body.transparent .row { cursor: default; }
+	.picon { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; overflow: hidden; }
+	.picon img { width: 100%; height: 100%; object-fit: contain; }
+	.picon-tag { font-size: 9px; font-weight: 800; }
+	.who { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: 0 0 auto; }
+	.row[data-state="live"] .dot { background: #3ddc84; }
+	.row[data-state="connected"] .dot { background: #8bd3ff; }
+	.row[data-state="waiting"] .dot { background: #f5c451; }
+	.row[data-state="offline"] .dot, .row[data-state="error"] .dot { background: #ff5c5c; }
+	.viewers { font-weight: 700; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 4px; }
+	.viewers svg { width: 1em; height: 1em; opacity: 0.8; }
+	.viewers.unknown { color: var(--muted); font-weight: 400; }
+	#empty { color: var(--muted); text-align: center; padding: 24px 12px; display: none; }
+	#hint { color: var(--muted); font-size: 11px; padding: 6px 10px; }
+	body.transparent #hint { display: none; }
+</style>
+</head>
+<body>
+<div id="top">
+	<div id="total">&mdash;</div>
+	<button id="a-minus" title="Diminuir letras">A&minus;</button>
+	<button id="a-plus" title="Aumentar letras">A+</button>
+</div>
+<div id="list"></div>
+<div id="empty">Nenhuma plataforma configurada.</div>
+<div id="hint">Clique numa plataforma para abrir a página dela (para fazer login ou conferir).</div>
+<script src="common.js"></script>
+<script>
+(function () {
+	var P = UC.params();
+	var transparent = P.bool("transparent", false);
+	if (transparent) document.body.classList.add("transparent");
+	var list = document.getElementById("list");
+	var sources = [];
+
+	var EYE = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 5c-5 0-9 4.5-10 7 1 2.5 5 7 10 7s9-4.5 10-7c-1-2.5-5-7-10-7zm0 11.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9zm0-7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg>';
+	var STATE = { live: "recebendo chat", connected: "conectado", waiting: "aguardando", offline: "sem sinal", error: "erro" };
+
+	var bump = UC.fontSizer("fbt-status-font", 10, 32, P.num("font", 14), function (size) {
+		document.documentElement.style.setProperty("--font", size + "px");
+		render();
+	});
+	document.getElementById("a-minus").onclick = function () { bump(-1); };
+	document.getElementById("a-plus").onclick = function () { bump(1); };
+
+	var conn = UC.connect({
+		onMessage: function (data) {
+			if (data.t === "sources") { sources = data.items || []; render(); }
+		}
+	});
+	UC.trackTwitchViewers(function () { return sources; }, conn);
+
+	function render() {
+		if (!list) return;
+		list.textContent = "";
+		document.getElementById("empty").style.display = sources.length ? "none" : "block";
+		var fontPx = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--font")) || 14;
+		var total = 0, known = 0;
+		sources.forEach(function (s) {
+			var p = UC.platform(s.platform);
+			var row = document.createElement("div");
+			row.className = "row";
+			row.dataset.state = s.state;
+			row.title = p.name + " — " + (STATE[s.state] || s.state) + (s.native ? "" : "\nClique para abrir a página");
+			row.appendChild(UC.platformIcon(s.platform, Math.round(fontPx * 1.6)));
+			var who = document.createElement("span");
+			who.className = "who";
+			who.textContent = s.label;
+			row.appendChild(who);
+			var dot = document.createElement("span");
+			dot.className = "dot";
+			row.appendChild(dot);
+			var v = document.createElement("span");
+			var hasCount = s.viewers != null;
+			v.className = "viewers" + (hasCount ? "" : " unknown");
+			v.innerHTML = EYE;
+			v.appendChild(document.createTextNode(UC.formatCount(s.viewers)));
+			row.appendChild(v);
+			if (hasCount) { total += s.viewers; known++; }
+			if (!transparent && !s.native) row.onclick = function () { conn.send({ t: "cmd", cmd: "openConnections", sourceId: s.id }); };
+			list.appendChild(row);
+		});
+		document.getElementById("total").innerHTML = "";
+		var t = document.getElementById("total");
+		t.appendChild(document.createTextNode(known ? UC.formatCount(total) + " " : "— "));
+		var small = document.createElement("small");
+		small.textContent = "espectadores no total";
+		t.appendChild(small);
+	}
+})();
+</script>
+</body>
+</html>

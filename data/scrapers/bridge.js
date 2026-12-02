@@ -107,7 +107,7 @@
 		textonlymode: false,
 		captureevents: true,
 		capturejoinedevent: false,
-		showviewercount: false,
+		showviewercount: true,
 		hypemode: false
 	};
 	var listeners = [];
@@ -126,7 +126,13 @@
 			var list = Array.isArray(msg.message) ? msg.message : [msg.message];
 			for (var i = 0; i < list.length; i++) {
 				var m = list[i];
-				if (m && typeof m === "object") post({ t: "chat", m: m });
+				if (!m || typeof m !== "object") continue;
+				if (m.event === "viewer_update") {
+					var n = parseInt(m.meta, 10);
+					post({ t: "viewers", n: isFinite(n) && n > 0 ? n : 0 });
+					continue;
+				}
+				post({ t: "chat", m: m });
 			}
 			return respond(cb, true);
 		}

@@ -20,24 +20,26 @@ ConnectionsDock::ConnectionsDock(QCef *cef, QCefCookieManager *cookies, PayloadS
 {
 	auto *layout = new QVBoxLayout(this);
 	layout->setContentsMargins(0, 0, 0, 0);
-	layout->setSpacing(4);
+	layout->setSpacing(2);
 
+	/* Toolbar: switch between the summary and the platform pages. */
 	auto *bar = new QHBoxLayout();
-	bar->setContentsMargins(6, 4, 6, 0);
-	auto *hint = new QLabel(QString::fromUtf8(obs_module_text("Connections.Hint")), this);
-	hint->setWordWrap(true);
-	hint->setStyleSheet("color: palette(mid);");
-	bar->addWidget(hint, 1);
+	bar->setContentsMargins(6, 4, 6, 2);
+	modeButton_ = new QToolButton(this);
+	connect(modeButton_, &QToolButton::clicked, this,
+		[this]() { showPages(stack_->currentWidget() != pagesPage_); });
+	bar->addWidget(modeButton_);
+	bar->addStretch(1);
 
-	auto *reload = new QToolButton(this);
-	reload->setText(QString::fromUtf8(obs_module_text("Connections.Reload")));
-	connect(reload, &QToolButton::clicked, this, [this]() {
+	reloadButton_ = new QToolButton(this);
+	reloadButton_->setText(QString::fromUtf8(obs_module_text("Connections.Reload")));
+	connect(reloadButton_, &QToolButton::clicked, this, [this]() {
 		QWidget *page = tabs_->currentWidget();
 		for (auto &kv : entries_)
 			if (kv.second.page == page && kv.second.view)
 				kv.second.view->reloadPage();
 	});
-	bar->addWidget(reload);
+	bar->addWidget(reloadButton_);
 
 	auto *settings = new QToolButton(this);
 	settings->setText(QString::fromUtf8(obs_module_text("Connections.Settings")));
@@ -45,20 +47,67 @@ ConnectionsDock::ConnectionsDock(QCef *cef, QCefCookieManager *cookies, PayloadS
 	bar->addWidget(settings);
 	layout->addLayout(bar);
 
-	tabs_ = new QTabWidget(this);
+	stack_ = new QStackedWidget(this);
+	layout->addWidget(stack_, 1);
+
+	/* Page 0: summary (filled by setSummaryUrl). */
+	auto *summary = new QWidget(stack_);
+	auto *summaryLayout = new QVBoxLayout(summary);
+	summaryLayout->setContentsMargins(0, 0, 0, 0);
+	summaryFallback_ = new QLabel(
+		QString::fromUtf8(obs_module_text(cef_ ? "Dock.Starting" : "Connections.NoBrowser")), summary);
+	summaryFallback_->setAlignment(Qt::AlignCenter);
+	summaryFallback_->setWordWrap(true);
+	summaryLayout->addWidget(summaryFallback_, 1);
+	stack_->addWidget(summary);
+
+	/* Page 1: one tab per platform page. */
+	pagesPage_ = new QWidget(stack_);
+	auto *pagesLayout = new QVBoxLayout(pagesPage_);
+	pagesLayout->setContentsMargins(0, 0, 0, 0);
+	pagesLayout->setSpacing(2);
+	auto *hint = new QLabel(QString::fromUtf8(obs_module_text("Connections.Hint")), pagesPage_);
+	hint->setWordWrap(true);
+	hint->setStyleSheet("color: palette(mid); padding: 0 6px;");
+	pagesLayout->addWidget(hint);
+	tabs_ = new QTabWidget(pagesPage_);
 	tabs_->setDocumentMode(true);
 	tabs_->setUsesScrollButtons(true);
-	layout->addWidget(tabs_, 1);
-
-	empty_ = new QLabel(QString::fromUtf8(obs_module_text("Connections.Empty")), this);
+	pagesLayout->addWidget(tabs_, 1);
+	empty_ = new QLabel(QString::fromUtf8(obs_module_text(cef_ ? "Connections.Empty" : "Connections.NoBrowser")),
+			    pagesPage_);
 	empty_->setAlignment(Qt::AlignCenter);
 	empty_->setWordWrap(true);
-	layout->addWidget(empty_, 1);
+	pagesLayout->addWidget(empty_, 1);
 	tabs_->hide();
+	stack_->addWidget(pagesPage_);
 
-	if (!cef_) {
-		empty_->setText(QString::fromUtf8(obs_module_text("Connections.NoBrowser")));
+	showPages(false);
+}
+
+void ConnectionsDock::setSummaryUrl(const std::string &url)
+{
+	if (url == summaryUrl_)
+		return;
+	summaryUrl_ = url;
+	if (!cef_)
+		return;
+	if (!summaryView_) {
+		QWidget *summary = stack_->widget(0);
+		summaryView_ = cef_->create_widget(summary, url, cookies_);
+		summary->layout()->addWidget(summaryView_);
+		summaryFallback_->hide();
+	} else {
+		summaryView_->setURL(url);
 	}
+}
+
+void ConnectionsDock::showPages(bool pages)
+{
+	stack_->setCurrentIndex(pages ? 1 : 0);
+	modeButton_->setText(
+		QString::fromUtf8(obs_module_text(pages ? "Connections.ShowSummary" : "Connections.ShowPages")));
+	reloadButton_->setVisible(pages);
 }
 
 ConnectionsDock::~ConnectionsDock()
@@ -68,6 +117,10 @@ ConnectionsDock::~ConnectionsDock()
 
 void ConnectionsDock::closeAll()
 {
+	if (summaryView_) {
+		summaryView_->closeBrowser();
+		summaryView_ = nullptr;
+	}
 	for (auto &kv : entries_) {
 		if (kv.second.view)
 			kv.second.view->closeBrowser();
@@ -168,6 +221,7 @@ int ConnectionsDock::indexOf(const std::string &source_id) const
 
 void ConnectionsDock::focusSource(const std::string &source_id)
 {
+	showPages(true);
 	int i = indexOf(source_id);
 	if (i >= 0)
 		tabs_->setCurrentIndex(i);
@@ -214,7 +268,15 @@ void ConnectionsDock::primeCollectors(std::function<void()> done)
 		return;
 	}
 	priming_ = true;
-	primeNext(ids, tabs_->currentIndex(), std::move(done));
+	bool wasPages = stack_->currentWidget() == pagesPage_;
+	showPages(true);
+	auto finish = [this, wasPages, done]() {
+		if (!wasPages)
+			showPages(false);
+		if (done)
+			done();
+	};
+	primeNext(ids, tabs_->currentIndex(), finish);
 }
 
 void ConnectionsDock::primeNext(std::vector<std::string> ids, int restore, std::function<void()> done)

@@ -2,7 +2,9 @@
 #include "core/json-lite.hpp"
 #include "core/log.hpp"
 
+#include <algorithm>
 #include <chrono>
+#include <cstdlib>
 
 namespace uc {
 
@@ -37,6 +39,7 @@ void ChatHub::set_sources(const std::vector<SourceInfo> &sources)
 		if (old != sources_.end() && s.state != "disabled" && old->second.platform == s.platform) {
 			info.state = old->second.state;
 			info.last_seen_ms = old->second.last_seen_ms;
+			info.viewers = old->second.viewers;
 		}
 		next[s.id] = info;
 		source_order_.push_back(s.id);
@@ -52,6 +55,16 @@ void ChatHub::set_source_state(const std::string &source_id, const std::string &
 	if (it == sources_.end() || it->second.state == state)
 		return;
 	it->second.state = state;
+	broadcast_sources_locked();
+}
+
+void ChatHub::set_viewers(const std::string &source_id, int64_t viewers)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	auto it = sources_.find(source_id);
+	if (it == sources_.end() || it->second.viewers == viewers)
+		return;
+	it->second.viewers = viewers;
 	broadcast_sources_locked();
 }
 
@@ -88,6 +101,11 @@ void ChatHub::ingest_collector(const std::string &source_id, const std::string &
 			return;
 		server_.broadcast("{\"t\":\"delete\",\"sourceId\":" + json::quote(source_id) +
 				  ",\"platform\":" + json::quote(it->second.platform) + ",\"d\":" + d + "}");
+	} else if (type == "viewers") {
+		std::string n = json::get_raw(payload, "n");
+		if (n.empty() || n.size() > 18)
+			return;
+		set_viewers(source_id, std::max<int64_t>(0, strtoll(n.c_str(), nullptr, 10)));
 	} else if (type == "status") {
 		std::string s = json::get_string(payload, "s");
 		std::lock_guard<std::mutex> lock(mutex_);
@@ -160,7 +178,9 @@ std::string ChatHub::sources_json_locked() const
 		first = false;
 		out += "{\"id\":" + json::quote(s.id) + ",\"platform\":" + json::quote(s.platform) +
 		       ",\"label\":" + json::quote(s.label) + ",\"state\":" + json::quote(s.state) +
-		       ",\"native\":" + (s.native ? "true" : "false") + "}";
+		       ",\"native\":" + (s.native ? "true" : "false") +
+		       ",\"viewers\":" + (s.viewers < 0 ? std::string("null") : std::to_string(s.viewers)) +
+		       (s.login.empty() ? std::string() : ",\"login\":" + json::quote(s.login)) + "}";
 	}
 	out += "]}";
 	return out;
@@ -195,6 +215,18 @@ void ChatHub::handle_viewer_message(LocalServer::ClientId id, const std::string 
 		history += "]}";
 		server_.send(id, sources);
 		server_.send(id, history);
+	} else if (type == "viewers") {
+		/* Pages may report counts only for native sources; browser collectors report their own. */
+		std::string source_id = json::get_string(text, "sourceId");
+		std::string n = json::get_raw(text, "n");
+		bool native = false;
+		{
+			std::lock_guard<std::mutex> lock(mutex_);
+			auto it = sources_.find(source_id);
+			native = it != sources_.end() && it->second.native;
+		}
+		if (native && !n.empty() && n.size() <= 18)
+			set_viewers(source_id, std::max<int64_t>(0, strtoll(n.c_str(), nullptr, 10)));
 	} else if (type == "cmd") {
 		std::string cmd = json::get_string(text, "cmd");
 		std::string source_id = json::get_string(text, "sourceId");

@@ -10,66 +10,93 @@
 	}
 	html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
 	body { font: var(--font)/1.4 "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif; display: flex; flex-direction: column; overflow: hidden; }
-	button { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 2px 8px; cursor: pointer; }
+	button { font: 12px/1.4 "Segoe UI", "Inter", Arial, sans-serif; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 2px 8px; cursor: pointer; }
 	button:hover { border-color: var(--accent); }
 
-	#bar { display: flex; align-items: center; gap: 4px; padding: 5px 6px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-	#chips { display: flex; gap: 4px; flex-wrap: wrap; flex: 1 1 auto; min-width: 0; }
-	.chip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px 1px 3px; border-radius: 999px; background: var(--panel);
-		border: 1px solid var(--line); cursor: pointer; user-select: none; font-size: 11px; max-width: 170px; }
-	.chip .tag { font-size: 9px; font-weight: 800; padding: 1px 5px; border-radius: 999px; }
+	/* Hidden menu: only a small button is visible until it is clicked. */
+	/* Invisible until the mouse is over the dock, so it never covers the chat during the stream. */
+	#menu-btn { position: absolute; top: 6px; right: 10px; z-index: 5; width: 28px; height: 24px; padding: 0; font-size: 15px;
+		background: rgba(42, 42, 48, 0.92); opacity: 0; transition: opacity 0.15s; }
+	body:hover #menu-btn { opacity: 0.75; }
+	#menu-btn:hover, body.menu-open #menu-btn { opacity: 1; }
+	body.has-alert #menu-btn { opacity: 0.9; }
+	#menu-btn .alert { display: none; position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border-radius: 50%; background: #ff5c5c; border: 2px solid var(--bg); }
+	body.has-alert #menu-btn .alert { display: block; }
+
+	#menu { display: none; border-bottom: 1px solid var(--line); background: #24242a; padding: 6px 44px 6px 6px; }
+	body.menu-open #menu { display: block; }
+	#menu .row { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+	#menu .row + .row { margin-top: 6px; }
+	#menu .label { color: var(--muted); font-size: 11px; margin-right: 2px; }
+	#menu .spacer { flex: 1 1 auto; }
+	#font-size { font-size: 11px; color: var(--muted); min-width: 30px; text-align: center; }
+
+	#chips { display: flex; gap: 4px; flex-wrap: wrap; }
+	.chip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px 1px 3px; border-radius: 999px; background: var(--panel);
+		border: 1px solid var(--line); cursor: pointer; user-select: none; font-size: 11px; max-width: 200px; }
+	.chip .picon { border-radius: 4px; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; }
+	.chip .picon img { width: 100%; height: 100%; object-fit: contain; }
+	.chip .picon-tag { font-size: 7px; font-weight: 800; }
 	.chip .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.chip .cnt { color: var(--muted); font-variant-numeric: tabular-nums; }
 	.chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: 0 0 auto; }
 	.chip[data-state="live"] .dot { background: #3ddc84; }
 	.chip[data-state="connected"] .dot { background: #8bd3ff; }
 	.chip[data-state="waiting"] .dot { background: #f5c451; }
 	.chip[data-state="offline"] .dot, .chip[data-state="error"] .dot { background: #ff5c5c; }
 	.chip.muted { opacity: 0.4; }
-	.tools { display: flex; gap: 3px; }
 
-	#banner { display: none; padding: 6px 8px; background: #3b3220; color: #ffd98a; font-size: 12px; border-bottom: 1px solid #5a4a26; }
+	#banner { display: none; margin-top: 6px; padding: 5px 8px; background: #3b3220; color: #ffd98a; font-size: 12px; border-radius: 5px; }
 	#banner button { margin-left: 6px; }
 
 	#list { flex: 1 1 auto; overflow-y: auto; padding: 4px 0; }
 	#empty { color: var(--muted); text-align: center; padding: 30px 16px; display: none; }
 	#empty button { margin-top: 10px; }
 
-	.msg { display: flex; gap: 7px; padding: 4px 8px; align-items: flex-start; overflow-wrap: anywhere; }
+	.msg { display: flex; gap: 0.55em; padding: 0.3em 0.6em; align-items: flex-start; overflow-wrap: anywhere; }
 	.msg:hover { background: rgba(255,255,255,0.03); }
 	.msg.donation { background: rgba(255, 200, 60, 0.10); border-left: 3px solid #ffc83c; }
 	.msg.member { border-left: 3px solid #3ddc84; }
 	.msg.event { background: rgba(150, 100, 255, 0.10); border-left: 3px solid #9b6bff; }
 	.msg.hidden { display: none; }
-	.avatar { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; }
+	.avatar { width: 1.85em; height: 1.85em; border-radius: 50%; object-fit: cover; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; font-size: 0.85em; font-weight: 700; }
 	.body { min-width: 0; flex: 1 1 auto; }
-	.head { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-	.ptag { font-size: 9px; font-weight: 800; padding: 1px 5px; border-radius: 4px; }
-	.badge { height: 14px; }
-	.badge-text { font-size: 9px; font-weight: 700; padding: 0 4px; border-radius: 3px; background: #444; }
+	.head { display: flex; align-items: center; gap: 0.3em; flex-wrap: wrap; }
+	.ptag { font-size: 0.7em; font-weight: 800; padding: 0.05em 0.4em; border-radius: 0.3em; }
+	.badge { height: 1.1em; }
+	.badge-text { font-size: 0.7em; font-weight: 700; padding: 0 0.3em; border-radius: 0.25em; background: #444; }
 	.badge-broadcaster { background: #b3261e; } .badge-moderator { background: #1f7a1f; } .badge-vip { background: #a01890; }
 	.name { font-weight: 700; }
-	.donation-amount { font-size: 11px; font-weight: 800; color: #111; background: #ffd34d; padding: 0 6px; border-radius: 4px; }
-	.time { color: var(--muted); font-size: 10px; margin-left: auto; }
+	.donation-amount { font-size: 0.85em; font-weight: 800; color: #111; background: #ffd34d; padding: 0 0.45em; border-radius: 0.3em; }
+	.time { color: var(--muted); font-size: 0.75em; margin-left: auto; }
 	.content { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 10; overflow: hidden; }
 	.msg.expanded .content { -webkit-line-clamp: unset; display: block; }
-	.content img.emote { height: 22px; vertical-align: middle; }
-	.content-img { display: block; max-width: 100%; max-height: 120px; margin-top: 3px; border-radius: 4px; }
+	.content img.emote { height: 1.7em; vertical-align: middle; }
+	.content-img { display: block; max-width: 100%; max-height: 9em; margin-top: 3px; border-radius: 4px; }
 
 	#more { display: none; position: absolute; left: 50%; transform: translateX(-50%); bottom: 10px; background: var(--accent); border: 0; color: #fff; border-radius: 999px; padding: 4px 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.5); }
 	#offline { display: none; text-align: center; padding: 3px; font-size: 11px; background: #4a2020; color: #ffb3b3; }
 </style>
 </head>
 <body>
+<button id="menu-btn" title="Menu: plataformas, tamanho da letra e opções">&#9776;<span class="alert"></span></button>
 <div id="offline">Reconectando ao plugin…</div>
-<div id="bar">
-	<div id="chips"></div>
-	<div class="tools">
-		<button id="btn-conn" title="Abrir as conexões (login nas plataformas)">Conexões</button>
-		<button id="btn-settings" title="Configurar fontes de chat">&#9881;</button>
-		<button id="btn-clear" title="Limpar o chat (dock e overlays)">&#10005;</button>
+<div id="menu">
+	<div class="row">
+		<div id="chips"></div>
 	</div>
+	<div class="row">
+		<span class="label">Letra</span>
+		<button id="a-minus" title="Diminuir letras">A&minus;</button>
+		<span id="font-size"></span>
+		<button id="a-plus" title="Aumentar letras">A+</button>
+		<span class="spacer"></span>
+		<button id="btn-conn" title="Plataformas, espectadores e login">Plataformas</button>
+		<button id="btn-settings" title="Configurar fontes de chat">&#9881; Configurar</button>
+		<button id="btn-clear" title="Limpar o chat (dock e overlays)">Limpar</button>
+	</div>
+	<div id="banner"></div>
 </div>
-<div id="banner"></div>
 <div id="list"></div>
 <div id="empty">
 	<div>Nenhuma fonte de chat configurada.</div>
@@ -90,6 +117,33 @@
 	var waitingSince = {};
 	try { muted = JSON.parse(localStorage.getItem("uc-muted") || "{}") || {}; } catch (e) {}
 
+	/* menu open/closed is remembered */
+	var menuOpen = false;
+	try { menuOpen = localStorage.getItem("fbt-menu-open") === "1"; } catch (e) {}
+	function setMenu(open) {
+		menuOpen = open;
+		document.body.classList.toggle("menu-open", open);
+		try { localStorage.setItem("fbt-menu-open", open ? "1" : "0"); } catch (e) {}
+	}
+	setMenu(menuOpen);
+	document.getElementById("menu-btn").onclick = function () { setMenu(!menuOpen); };
+
+	/* font size */
+	var bump = UC.fontSizer("fbt-dock-font", 9, 32, 13, function (size) {
+		var follow = atBottom();
+		document.documentElement.style.setProperty("--font", size + "px");
+		document.getElementById("font-size").textContent = size + "px";
+		if (follow) scrollDown();
+	});
+	document.getElementById("a-minus").onclick = function () { bump(-1); };
+	document.getElementById("a-plus").onclick = function () { bump(1); };
+	/* Ctrl + mouse wheel also changes the size */
+	list.addEventListener("wheel", function (e) {
+		if (!e.ctrlKey) return;
+		e.preventDefault();
+		bump(e.deltaY < 0 ? 1 : -1);
+	}, { passive: false });
+
 	var conn = UC.connect({
 		onOpen: function () { document.getElementById("offline").style.display = "none"; },
 		onClose: function () { document.getElementById("offline").style.display = "block"; },
@@ -101,6 +155,7 @@
 			else if (data.t === "clear") list.textContent = "";
 		}
 	});
+	UC.trackTwitchViewers(function () { return sources; }, conn);
 
 	function atBottom() { return list.scrollHeight - list.scrollTop - list.clientHeight < 40; }
 	function scrollDown() { list.scrollTop = list.scrollHeight; more.style.display = "none"; }
@@ -130,12 +185,16 @@
 			chip.className = "chip" + (muted[s.id] ? " muted" : "");
 			chip.dataset.state = s.state;
 			chip.title = p.name + " — " + s.label + "\n" + (STATE_TEXT[s.state] || s.state) +
-				"\nClique: mostrar/ocultar no dock • Clique duplo: abrir a conexão";
+				"\nClique: mostrar/ocultar no dock • Clique duplo: abrir a página";
 			var dot = document.createElement("span"); dot.className = "dot";
-			var tag = document.createElement("span"); tag.className = "tag"; tag.textContent = p.tag;
-			tag.style.background = p.color; tag.style.color = p.dark ? "#111" : "#fff";
 			var lbl = document.createElement("span"); lbl.className = "lbl"; lbl.textContent = s.label;
-			chip.appendChild(dot); chip.appendChild(tag); chip.appendChild(lbl);
+			chip.appendChild(dot);
+			chip.appendChild(UC.platformIcon(s.platform, 16));
+			chip.appendChild(lbl);
+			if (s.viewers != null) {
+				var cnt = document.createElement("span"); cnt.className = "cnt"; cnt.textContent = UC.formatCount(s.viewers);
+				chip.appendChild(cnt);
+			}
 			chip.onclick = function () { toggleMute(s.id); };
 			chip.ondblclick = function () { if (!s.native) conn.send({ t: "cmd", cmd: "openConnections", sourceId: s.id }); };
 			chips.appendChild(chip);
@@ -154,14 +213,16 @@
 		renderChips();
 	}
 
+	/* Problems stay inside the menu; the menu button only gets a red dot. */
 	function updateBanner() {
 		var now = Date.now();
 		var stuck = sources.filter(function (s) {
 			return !s.native && ((s.state === "waiting" && waitingSince[s.id] && now - waitingSince[s.id] > 25000) || s.state === "offline" || s.state === "error");
 		});
+		document.body.classList.toggle("has-alert", stuck.length > 0);
 		if (!stuck.length) { banner.style.display = "none"; return; }
 		banner.textContent = "Sem chat de: " + stuck.map(function (s) { return s.label; }).join(", ") +
-			". Abra as Conexões para fazer login ou conferir a página.";
+			". Abra a página da plataforma para fazer login ou conferir.";
 		var b = document.createElement("button");
 		b.textContent = "Abrir";
 		b.onclick = function () { conn.send({ t: "cmd", cmd: "openConnections", sourceId: stuck[0].id }); };

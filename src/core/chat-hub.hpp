@@ -21,11 +21,12 @@ namespace uc {
  *   {"t":"chat","id":N,"ts":ms,"sourceId":"..","platform":"..","label":"..","m":{...}}
  *   {"t":"delete","sourceId":"..","platform":"..","d":{...}}
  *   {"t":"history","items":[<chat>...]}
- *   {"t":"sources","items":[{"id","platform","label","state","native"}...]}
+ *   {"t":"sources","items":[{"id","platform","label","state","native","viewers"}...]}
  *   {"t":"clear"}
  * viewer -> server:
  *   {"t":"hello"}                          request history + sources
- *   {"t":"cmd","cmd":"clear"|"openConnections"|"reload","sourceId"?}
+ *   {"t":"cmd","cmd":"clear"|"openConnections"|"reload"|"settings","sourceId"?}
+ *   {"t":"viewers","sourceId":"..","n":N}  viewer count for native sources (Twitch)
  *
  * "m" follows the Social Stream Ninja message shape (chatname, chatmessage,
  * chatimg, nameColor, chatbadges, hasDonation, membership, textonly, event...).
@@ -39,6 +40,8 @@ public:
 		std::string state = "waiting"; /* waiting | connected | live | offline | error | disabled */
 		bool native = false;
 		int64_t last_seen_ms = 0;
+		int64_t viewers = -1; /* -1 = unknown */
+		std::string login;    /* native Twitch channel, so pages can look up its viewer count */
 	};
 
 	using CommandHandler = std::function<void(const std::string &cmd, const std::string &source_id)>;
@@ -52,6 +55,7 @@ public:
 	/* Replaces the configured source list (keeps live states of ids that remain). */
 	void set_sources(const std::vector<SourceInfo> &sources);
 	void set_source_state(const std::string &source_id, const std::string &state);
+	void set_viewers(const std::string &source_id, int64_t viewers);
 
 	/* A collector page delivered a payload: {"t":"chat","m":{..}} | {"t":"delete","d":{..}} | {"t":"status","s":".."} */
 	void ingest_collector(const std::string &source_id, const std::string &payload_json);

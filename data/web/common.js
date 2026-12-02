@@ -2,21 +2,22 @@
 (function (global) {
 	"use strict";
 
+	/* domain: used to show the platform's own site icon (favicon), loaded at runtime from the platform. */
 	var PLATFORMS = {
-		twitch: { name: "Twitch", tag: "TW", color: "#9146FF" },
-		youtube: { name: "YouTube", tag: "YT", color: "#FF0033" },
-		kick: { name: "Kick", tag: "KICK", color: "#53FC18", dark: true },
-		tiktok: { name: "TikTok", tag: "TT", color: "#FE2C55" },
-		facebook: { name: "Facebook", tag: "FB", color: "#1877F2" },
-		instagram: { name: "Instagram", tag: "IG", color: "#E1306C" },
-		x: { name: "X", tag: "X", color: "#E7E9EA", dark: true },
-		steam: { name: "Steam", tag: "STEAM", color: "#66C0F4", dark: true },
-		bilibili: { name: "Bilibili", tag: "BILI", color: "#00A1D6" },
-		bilibilitv: { name: "Bilibili.tv", tag: "BILI", color: "#00A1D6" },
-		gosh: { name: "Gosh", tag: "GOSH", color: "#FF8A00", dark: true },
-		starvios: { name: "Starvios", tag: "STAR", color: "#A78BFA", dark: true },
-		velora: { name: "Velora", tag: "VEL", color: "#22C55E", dark: true },
-		custom: { name: "Personalizado", tag: "★", color: "#9CA3AF", dark: true }
+		twitch: { name: "Twitch", tag: "TW", color: "#9146FF", domain: "twitch.tv" },
+		youtube: { name: "YouTube", tag: "YT", color: "#FF0033", domain: "youtube.com" },
+		kick: { name: "Kick", tag: "KICK", color: "#53FC18", dark: true, domain: "kick.com" },
+		tiktok: { name: "TikTok", tag: "TT", color: "#FE2C55", domain: "tiktok.com" },
+		facebook: { name: "Facebook", tag: "FB", color: "#1877F2", domain: "facebook.com" },
+		instagram: { name: "Instagram", tag: "IG", color: "#E1306C", domain: "instagram.com" },
+		x: { name: "X", tag: "X", color: "#E7E9EA", dark: true, domain: "x.com" },
+		steam: { name: "Steam", tag: "STEAM", color: "#66C0F4", dark: true, domain: "steamcommunity.com" },
+		bilibili: { name: "Bilibili", tag: "BILI", color: "#00A1D6", domain: "bilibili.com" },
+		bilibilitv: { name: "Bilibili.tv", tag: "BILI", color: "#00A1D6", domain: "bilibili.tv" },
+		gosh: { name: "Gosh", tag: "GOSH", color: "#FF8A00", dark: true, domain: "gosh.com" },
+		starvios: { name: "Starvios", tag: "STAR", color: "#A78BFA", dark: true, domain: "starvios.com" },
+		velora: { name: "Velora", tag: "VEL", color: "#22C55E", dark: true, domain: "velora.tv" },
+		custom: { name: "Personalizado", tag: "\u2605", color: "#9CA3AF", dark: true }
 	};
 
 	function platform(id) {
@@ -264,6 +265,76 @@
 		};
 	}
 
+
+	/* Platform icon: the site's favicon, with the colored tag as fallback when it cannot load. */
+	function platformIcon(id, size) {
+		var p = platform(id);
+		var box = document.createElement("span");
+		box.className = "picon";
+		box.style.width = box.style.height = size + "px";
+		var fallback = function () {
+			box.textContent = p.tag.slice(0, 2);
+			box.classList.add("picon-tag");
+			box.style.fontSize = Math.max(7, Math.round(size * 0.45)) + "px";
+			box.style.background = p.color;
+			box.style.color = p.dark ? "#111" : "#fff";
+		};
+		if (!p.domain) { fallback(); return box; }
+		var img = document.createElement("img");
+		img.src = "https://www.google.com/s2/favicons?sz=64&domain=" + encodeURIComponent(p.domain);
+		img.alt = p.name;
+		img.referrerPolicy = "no-referrer";
+		img.onerror = function () { img.remove(); fallback(); };
+		box.appendChild(img);
+		return box;
+	}
+
+	function formatCount(n) {
+		if (n == null || !isFinite(n)) return "\u2014";
+		var short = function (v, digits) { return v.toFixed(digits).replace(/\.0$/, "").replace(".", ","); };
+		if (n >= 1e6) return short(n / 1e6, n >= 1e7 ? 0 : 1) + " mi";
+		if (n >= 1e4) return short(n / 1e3, n >= 1e5 ? 0 : 1) + " mil";
+		return n.toLocaleString("pt-BR");
+	}
+
+	/*
+	 * Twitch has no browser tab (its chat is read natively), so its viewer
+	 * count comes from Twitch's public GraphQL endpoint, queried by the page
+	 * and reported to the plugin. Pages that call this share the work.
+	 */
+	var twitchTimer = null;
+	function trackTwitchViewers(getSources, conn) {
+		if (twitchTimer) return;
+		var run = function () {
+			var list = (getSources() || []).filter(function (s) { return s.platform === "twitch" && s.native && s.login; });
+			list.forEach(function (s) {
+				fetch("https://gql.twitch.tv/gql", {
+					method: "POST",
+					headers: { "Client-Id": "kimne78kx3ncx6brgo4mv6wki5h1ko", "Content-Type": "text/plain;charset=UTF-8" },
+					body: JSON.stringify({ query: 'query{user(login:"' + s.login.replace(/[^a-z0-9_]/gi, "") + '"){stream{viewersCount}}}' })
+				}).then(function (r) { return r.json(); }).then(function (d) {
+					var stream = d && d.data && d.data.user && d.data.user.stream;
+					conn.send({ t: "viewers", sourceId: s.id, n: stream ? stream.viewersCount || 0 : 0 });
+				}).catch(function () {});
+			});
+		};
+		setTimeout(run, 2000);
+		twitchTimer = setInterval(run, 60000);
+	}
+
+	/* A−/A+ font size remembered per page. */
+	function fontSizer(storageKey, min, max, initial, apply) {
+		var size = initial;
+		try { var saved = parseInt(localStorage.getItem(storageKey), 10); if (saved >= min && saved <= max) size = saved; } catch (e) {}
+		apply(size);
+		return function (delta) {
+			size = Math.max(min, Math.min(max, size + delta));
+			try { localStorage.setItem(storageKey, String(size)); } catch (e) {}
+			apply(size);
+			return size;
+		};
+	}
+
 	global.UC = {
 		platform: platform,
 		renderMessage: renderMessage,
@@ -271,6 +342,10 @@
 		applyDelete: applyDelete,
 		sanitizeInto: sanitizeInto,
 		connect: connect,
-		params: params
+		params: params,
+		platformIcon: platformIcon,
+		formatCount: formatCount,
+		trackTwitchViewers: trackTwitchViewers,
+		fontSizer: fontSizer
 	};
 })(window);

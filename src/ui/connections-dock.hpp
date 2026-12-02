@@ -3,6 +3,8 @@
 #include "settings.hpp"
 
 #include <QLabel>
+#include <QStackedWidget>
+#include <QToolButton>
 #include <QPointer>
 #include <QTabWidget>
 #include <QWidget>
@@ -41,6 +43,11 @@ public:
 	using PayloadSink = std::function<void(const std::string &source_id, const std::string &json)>;
 
 	ConnectionsDock(QCef *cef, QCefCookieManager *cookies, PayloadSink sink, QWidget *parent = nullptr);
+
+	/* Summary page (platform icon + viewers) served by the local server. */
+	void setSummaryUrl(const std::string &url);
+	/* false = summary, true = the platform pages (for signing in). */
+	void showPages(bool pages);
 	~ConnectionsDock() override;
 
 	/* Adds, removes or reloads tabs so they match the list. Unchanged tabs keep running. */
@@ -74,6 +81,13 @@ private:
 	QCef *cef_;
 	QCefCookieManager *cookies_;
 	PayloadSink sink_;
+	QStackedWidget *stack_;
+	QWidget *pagesPage_;
+	QCefWidget *summaryView_ = nullptr;
+	QLabel *summaryFallback_ = nullptr;
+	std::string summaryUrl_;
+	QToolButton *modeButton_;
+	QToolButton *reloadButton_;
 	QTabWidget *tabs_;
 	QLabel *empty_;
 	std::map<std::string, Entry> entries_;

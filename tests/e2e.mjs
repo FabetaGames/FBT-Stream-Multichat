@@ -62,7 +62,8 @@ await overlay.setContent(`<body style="margin:0;background:linear-gradient(135de
   <iframe id=a src="${BASE}/overlay.html?style=bubble&font=18&max=8" style="width:245px;height:680px;border:1px dashed #fff8" allowtransparency></iframe>
   <iframe id=b src="${BASE}/overlay.html?style=clean&font=18&max=8" style="width:245px;height:680px;border:1px dashed #fff8" allowtransparency></iframe></div></body>`);
 await wait(800);
-check(await dock.locator('.chip').count() === 5, 'dock mostra as 5 fontes');
+check(await dock.locator('.chip').count() === 6, 'dock tem as 6 fontes no menu');
+check(!(await dock.locator('#chips').isVisible()), 'menu das plataformas começa escondido');
 
 const steam = await openCollector('steam1', 'steam', ['ssn/steam.js'], 'https://steamcommunity.com/broadcast/chatonly/76561197960287930');
 const gosh = await openCollector('gosh1', 'gosh', ['ssn/gosh.js'], 'https://gosh.com/canal');
@@ -113,6 +114,18 @@ const msgBg = await fb.locator('.msg').first().evaluate(b => getComputedStyle(b)
 check(bodyBg === 'rgba(0, 0, 0, 0)' && msgBg === 'rgba(0, 0, 0, 0)', 'overlay "sem fundo" é transparente');
 const states = await dock.locator('.chip').evaluateAll(cs => cs.map(c => c.dataset.state).join(','));
 check(states.startsWith('live,live,live'), 'estado das fontes: ' + states);
+await dock.click('#menu-btn');
+const f0 = await dock.evaluate(() => getComputedStyle(document.querySelector('.msg')).fontSize);
+await dock.click('#a-plus'); await dock.click('#a-plus'); await dock.click('#a-plus');
+const f1 = await dock.evaluate(() => getComputedStyle(document.querySelector('.msg')).fontSize);
+await dock.click('#menu-btn'); // fecha antes de recarregar
+check(parseFloat(f1) === parseFloat(f0) + 3, 'A+ aumenta a letra do dock (' + f0 + ' -> ' + f1 + ')');
+await dock.reload(); await wait(800);
+const f2 = await dock.evaluate(() => getComputedStyle(document.querySelector('.msg')).fontSize);
+check(f2 === f1, 'tamanho da letra fica salvo (' + f2 + ')');
+check(!(await dock.locator('#chips').isVisible()), 'menu continua fechado depois de recarregar');
+await dock.screenshot({ path: 'build/dock.png' });
+await dock.click('#menu-btn'); await dock.screenshot({ path: 'build/dock-menu.png' }); await dock.click('#menu-btn');
 
 await dock.screenshot({ path: 'build/dock.png' });
 await overlay.screenshot({ path: 'build/overlay.png' });
@@ -121,6 +134,8 @@ await overlay.screenshot({ path: 'build/overlay.png' });
 harness.stdin.write('steam1\tnot-a-relay-title\n');
 await wait(200);
 check(hout.includes('IGNORED not-a-relay-title'), 'títulos normais da página são ignorados');
+await dock.click('#menu-btn');
+check(await dock.locator('#chips').isVisible(), 'menu abre ao clicar no botão');
 await dock.click('#btn-clear');
 await wait(400);
 check(await dock.locator('.msg').count() === 0 && await fa.locator('.msg').count() === 0, 'botão limpar limpa dock e overlay');
@@ -145,6 +160,54 @@ await yt.goto('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
 await yt.evaluate(collectorScript('yt1', 'youtube', [], 'https://www.youtube.com/@x/live'));
 await yt.waitForURL(/live_chat/, { timeout: 5000 }).catch(() => {});
 check(yt.url() === 'https://www.youtube.com/live_chat?is_popout=1&v=dQw4w9WgXcQ', 'YouTube: vídeo ao vivo redireciona para o chat popout');
+
+// ---- Kick via Pusher (simulado)
+const kickSubs = [];
+let kickSocket = null;
+await ctx.route('https://kick.com/**', r => {
+  const u = r.request().url();
+  if (u.includes('/api/v2/channels/canalkick')) return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ id: 999, slug: 'canalkick', chatroom: { id: 123 }, livestream: { is_live: true, viewer_count: 4321 } }) });
+  return r.fulfill({ contentType: 'text/html', body: '<html><head><title>Kick</title></head><body>popout</body></html>' });
+});
+await ctx.routeWebSocket(/ws-us2\.pusher\.com/, ws => {
+  kickSocket = ws;
+  ws.onMessage(m => { const d = JSON.parse(m); if (d.event === 'pusher:subscribe') kickSubs.push(d.data.channel); });
+  ws.send(JSON.stringify({ event: 'pusher:connection_established', data: JSON.stringify({ socket_id: '1.2', activity_timeout: 120 }) }));
+});
+await openCollector('ki1', 'kick', ['kick-ws.js'], 'https://kick.com/popout/canalkick/chat');
+await wait(1500);
+check(kickSubs.includes('chatrooms.123.v2'), 'Kick: inscreveu no chat certo (' + kickSubs.join(', ') + ')');
+const kmsg = (id, user, content, extra) => JSON.stringify({ event: 'App\\Events\\ChatMessageEvent', channel: 'chatrooms.123.v2', data: JSON.stringify(Object.assign({ id, chatroom_id: 123, content, type: 'message', sender: { id: 55, username: user, slug: user.toLowerCase(), identity: { color: '#75FD46', badges: [{ type: 'subscriber', text: 'Subscriber', count: 3 }, { type: 'moderator', text: 'Moderator' }] } } }, extra || {})) });
+kickSocket.send(kmsg('k-1', 'KickFan', 'salve [emote:37226:KEKW] galera <b>'));
+kickSocket.send(kmsg('k-1', 'KickFan', 'duplicada'));
+kickSocket.send(kmsg('k-2', 'Outro', 'resposta', { type: 'reply', metadata: { original_sender: { username: 'KickFan' } } }));
+kickSocket.send(JSON.stringify({ event: 'App\\Events\\SubscriptionEvent', channel: 'chatrooms.123.v2', data: JSON.stringify({ chatroom_id: 123, username: 'NovoSub', months: 2 }) }));
+kickSocket.send(JSON.stringify({ event: 'pusher:ping', data: {} }));
+await wait(1500);
+const kRows = dock.locator('.msg[data-source="ki1"]');
+check(await kRows.count() === 3, 'Kick: 2 mensagens + 1 inscrição, sem duplicar (' + await kRows.count() + ')');
+check(await kRows.first().locator('img.emote[src*="files.kick.com/emotes/37226"]').count() === 1, 'Kick: emote convertido em imagem');
+check((await kRows.first().locator('.content').textContent()).includes('<b>'), 'Kick: HTML do usuário aparece como texto');
+check(await kRows.first().locator('.badge-moderator').count() === 1, 'Kick: emblemas (mod/sub)');
+kickSocket.send(JSON.stringify({ event: 'App\\Events\\MessageDeletedEvent', channel: 'chatrooms.123.v2', data: JSON.stringify({ id: 'x', message: { id: 'k-1' } }) }));
+await wait(800);
+check(await dock.locator('.msg[data-source="ki1"][data-id="k-1"]').count() === 0, 'Kick: mensagem apagada pela moderação some');
+
+// ---- espectadores: Kick (API) + Twitch (GQL) na página de resumo
+await ctx.route('https://gql.twitch.tv/**', r => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ data: { user: { stream: { viewersCount: 15000 } } } }) }));
+await ctx.route('https://www.google.com/s2/favicons**', r => r.abort());
+const status = await ctx.newPage();
+status.on('pageerror', e => errors.push('status: ' + e.message));
+await status.setViewportSize({ width: 360, height: 420 });
+await status.goto(BASE + '/status.html');
+await wait(3500);
+const rows = await status.locator('.row').evaluateAll(rs => rs.map(r => r.querySelector('.who').textContent + '=' + r.querySelector('.viewers').textContent));
+console.log('resumo:', rows.join(' | '));
+check(rows.includes('canalkick=4.321'), 'resumo mostra espectadores da Kick');
+check(rows.includes('gaules=15 mil'), 'resumo mostra espectadores da Twitch');
+check((await status.locator('#total').textContent()).startsWith('19,3 mil'), 'total de espectadores: ' + await status.locator('#total').textContent());
+check(await status.locator('.row .picon').count() === 6, 'cada plataforma tem ícone');
+await status.screenshot({ path: 'build/status.png' });
 
 check(errors.length === 0, 'sem erros de JS nas páginas' + (errors.length ? ': ' + errors.join(' / ') : ''));
 pumps.forEach(clearInterval);

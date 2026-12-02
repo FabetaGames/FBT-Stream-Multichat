@@ -16,7 +16,7 @@ Electron separado: tudo roda dentro do próprio OBS, reaproveitando o navegador 
 |---|---|---|---|
 | Twitch | conexão direta (IRC anônimo), **sem navegador** | não | nome do canal |
 | YouTube | aba de navegador (chat popout) | não | `@canal`, ID do vídeo ou link da live |
-| Kick | aba de navegador (chat popout) | não | nome do canal |
+| Kick | aba de navegador + feed em tempo real da Kick (Pusher), sem depender do HTML da página | não | nome do canal |
 | TikTok | aba de navegador | às vezes | `@usuario` |
 | Facebook | aba de navegador | **sim** | link do vídeo ao vivo |
 | Instagram | aba de navegador | **sim** | `@usuario` ou link da live |
@@ -33,11 +33,13 @@ O canal do YouTube pode ser informado pelo `@canal`: quando a live começa, o pl
 
 1. Instale o plugin (veja abaixo) e abra o OBS.
 2. **Ferramentas → FBT Stream Multichat: Configurações** → *Adicionar*, escolha a plataforma e preencha o canal/link.
-3. O dock **FBT Stream Multichat** mostra todas as mensagens. Os "chips" no topo mostram o estado de cada fonte
-   (verde = recebendo, azul = conectado, amarelo = aguardando, vermelho = sem sinal). Clique num chip para
-   ocultar/mostrar aquela fonte no dock; clique duplo abre a aba da conexão.
-4. Para plataformas que pedem login (Facebook, Instagram, X…), abra o dock **Conexões do Chat**, vá na aba da
-   plataforma e entre na sua conta uma vez. O login fica salvo.
+3. O dock **FBT Stream Multichat** mostra só as mensagens. Passe o mouse sobre ele e clique no botão **☰**
+   (canto superior direito) para abrir o menu: plataformas (clique numa para ocultar/mostrar), tamanho da letra
+   (**A− / A+**, ou Ctrl + roda do mouse) e os botões Plataformas, Configurar e Limpar. Se alguma plataforma estiver
+   com problema, o botão ☰ ganha um ponto vermelho.
+4. O dock **Plataformas (espectadores)** mostra o ícone de cada plataforma, o estado e quantas pessoas estão
+   assistindo, mais o total. Para plataformas que pedem login (Facebook, Instagram, X…), clique em
+   **Páginas e login** (ou na plataforma) e entre na sua conta uma vez. O login fica salvo.
 5. Na cena, adicione a fonte **FBT Stream Multichat (overlay)**. Nas propriedades dela você escolhe:
    *com fundo (balões)*, *sem fundo (texto com contorno)* ou *compacto*, tamanho da fonte, quantidade de mensagens,
    sumir depois de X segundos, avatares, emblemas, eventos (subs, presentes) e direção.

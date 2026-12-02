@@ -45,6 +45,15 @@ int main(int argc, char **argv)
 	assert(json::get_string(ms, "chatmessage").find("Ana subscribed for 3 months!") == 0);
 	assert(TwitchIrc::normalize_channel("https://www.twitch.tv/popout/Gaules/chat?x") == "gaules");
 	assert(TwitchIrc::normalize_channel("#Alanzoka") == "alanzoka");
+	{
+		LocalServer srv;
+		ChatHub hub(srv);
+		hub.set_sources({{"a", "kick", "K"}, {"t", "twitch", "T", "waiting", true, 0, -1, "gaules"}});
+		hub.ingest_collector("a", R"({"t":"viewers","n":1234,"live":true})");
+		hub.handle_viewer_message(1, R"({"t":"viewers","sourceId":"a","n":5})"); // not native: ignored
+		hub.handle_viewer_message(1, R"({"t":"viewers","sourceId":"t","n":777})");
+		hub.handle_viewer_message(1, R"({"t":"viewers","sourceId":"t","n":"x"})");
+	}
 	std::cout << "unit tests ok\n";
 	if (argc < 2)
 		return 0;
