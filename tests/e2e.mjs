@@ -64,6 +64,8 @@ await overlay.setContent(`<body style="margin:0;background:linear-gradient(135de
 await wait(800);
 check(await dock.locator('.chip').count() === 6, 'dock tem as 6 fontes no menu');
 check(!(await dock.locator('#chips').isVisible()), 'menu das plataformas começa escondido');
+check(await dock.locator('#strip .mini').count() === 6 && await dock.locator('#strip').isVisible(), 'faixa compacta mostra as 6 plataformas com o menu fechado');
+check(await dock.locator('#strip .mini .picon').count() === 6 && await dock.locator('#strip .mini .dot').count() === 6, 'faixa: logo e bolinha de cada plataforma');
 
 const steam = await openCollector('steam1', 'steam', ['ssn/steam.js'], 'https://steamcommunity.com/broadcast/chatonly/76561197960287930');
 const gosh = await openCollector('gosh1', 'gosh', ['ssn/gosh.js'], 'https://gosh.com/canal');
@@ -125,7 +127,16 @@ const f2 = await dock.evaluate(() => getComputedStyle(document.querySelector('.m
 check(f2 === f1, 'tamanho da letra fica salvo (' + f2 + ')');
 check(!(await dock.locator('#chips').isVisible()), 'menu continua fechado depois de recarregar');
 await dock.screenshot({ path: 'build/dock.png' });
-await dock.click('#menu-btn'); await dock.screenshot({ path: 'build/dock-menu.png' }); await dock.click('#menu-btn');
+await dock.click('#menu-btn'); await dock.screenshot({ path: 'build/dock-menu.png' });
+check(!(await dock.locator('#strip').isVisible()), 'faixa some com o menu aberto');
+await dock.check('#chat-only');
+check(!(await dock.locator('#strip').isVisible()) && !(await dock.locator('#menu').isVisible()), '"ocultar tudo menos o chat" esconde faixa e menu');
+await dock.mouse.move(5, 300);
+await dock.screenshot({ path: 'build/dock-chatonly.png' });
+await dock.reload(); await wait(800);
+check(!(await dock.locator('#strip').isVisible()), 'modo só chat fica salvo');
+await dock.hover('#list'); await dock.click('#menu-btn'); await dock.uncheck('#chat-only'); await dock.click('#menu-btn');
+check(await dock.locator('#strip').isVisible(), 'desmarcar volta a mostrar a faixa');
 
 await dock.screenshot({ path: 'build/dock.png' });
 await overlay.screenshot({ path: 'build/overlay.png' });
@@ -174,7 +185,7 @@ await ctx.routeWebSocket(/ws-us2\.pusher\.com/, ws => {
   ws.onMessage(m => { const d = JSON.parse(m); if (d.event === 'pusher:subscribe') kickSubs.push(d.data.channel); });
   ws.send(JSON.stringify({ event: 'pusher:connection_established', data: JSON.stringify({ socket_id: '1.2', activity_timeout: 120 }) }));
 });
-await openCollector('ki1', 'kick', ['kick-ws.js'], 'https://kick.com/popout/canalkick/chat');
+const kickPage = await openCollector('ki1', 'kick', ['kick-ws.js'], 'https://kick.com/popout/canalkick/chat');
 await wait(1500);
 check(kickSubs.includes('chatrooms.123.v2'), 'Kick: inscreveu no chat certo (' + kickSubs.join(', ') + ')');
 const kmsg = (id, user, content, extra) => JSON.stringify({ event: 'App\\Events\\ChatMessageEvent', channel: 'chatrooms.123.v2', data: JSON.stringify(Object.assign({ id, chatroom_id: 123, content, type: 'message', sender: { id: 55, username: user, slug: user.toLowerCase(), identity: { color: '#75FD46', badges: [{ type: 'subscriber', text: 'Subscriber', count: 3 }, { type: 'moderator', text: 'Moderator' }] } } }, extra || {})) });
@@ -192,6 +203,17 @@ check(await kRows.first().locator('.badge-moderator').count() === 1, 'Kick: embl
 kickSocket.send(JSON.stringify({ event: 'App\\Events\\MessageDeletedEvent', channel: 'chatrooms.123.v2', data: JSON.stringify({ id: 'x', message: { id: 'k-1' } }) }));
 await wait(800);
 check(await dock.locator('.msg[data-source="ki1"][data-id="k-1"]').count() === 0, 'Kick: mensagem apagada pela moderação some');
+// Kick derruba a conexão; o ping do plugin (executeJavaScript) tem que reconectar sem esperar timers da página
+const subsBefore = kickSubs.length;
+const oldSocket = kickSocket;
+await oldSocket.close({ code: 4200, reason: 'idle' });
+await wait(300);
+await kickPage.evaluate(() => window.__OCU_PING());
+await wait(700);
+check(kickSubs.length > subsBefore && kickSocket !== oldSocket, 'Kick: reconecta pelo ping do plugin após a conexão cair');
+kickSocket.send(kmsg('k-3', 'DepoisDaQueda', 'voltei'));
+await wait(800);
+check(await dock.locator('.msg[data-source="ki1"] .name', { hasText: 'DepoisDaQueda' }).count() === 1, 'Kick: mensagens voltam depois da reconexão');
 
 // ---- dock de Atividades
 const act = await ctx.newPage();
@@ -242,6 +264,31 @@ check(rows.includes('gaules=15 mil'), 'resumo mostra espectadores da Twitch');
 check((await status.locator('#total').textContent()).startsWith('19,3 mil'), 'total de espectadores: ' + await status.locator('#total').textContent());
 check(await status.locator('.row .picon').count() === 6, 'cada plataforma tem ícone');
 await status.screenshot({ path: 'build/status.png' });
+
+// ---- painel de controle + tamanho da letra dos overlays
+const panel = await ctx.newPage();
+panel.on('pageerror', e => errors.push('panel: ' + e.message));
+await panel.setViewportSize({ width: 280, height: 560 });
+await panel.goto(BASE + '/panel.html');
+await wait(1500);
+check(await panel.locator('.plat').count() === 6 && await panel.locator('.msg').count() === 0, 'painel mostra as plataformas e nenhum chat');
+const fontOf = (frame) => overlay.frameLocator(frame).locator('html').evaluate(h => getComputedStyle(h).getPropertyValue('--font').trim());
+check((await fontOf('#a')) === '18px', 'overlay com fundo começa com a fonte da URL (18px)');
+const bubbleRow = panel.locator('.font-row[data-style="bubble"]');
+await bubbleRow.locator('.plus').click(); await wait(200);
+await bubbleRow.locator('.plus').click(); await wait(300);
+check((await fontOf('#a')) === '22px' && (await fontOf('#b')) === '18px', 'A+ do painel muda só o overlay com fundo, ao vivo (' + await fontOf('#a') + ' / ' + await fontOf('#b') + ')');
+await panel.locator('.font-row[data-style="clean"] .minus').click(); await wait(300);
+check((await fontOf('#b')) === '19px', 'A− do "sem fundo" muda o overlay sem fundo (' + await fontOf('#b') + ')');
+check((await bubbleRow.locator('.val').textContent()) === '22px', 'painel mostra o tamanho atual');
+check(hout.includes('CMD overlayFont'), 'plugin é avisado para salvar o tamanho');
+const lateOverlay = await ctx.newPage();
+await lateOverlay.goto(BASE + '/overlay.html?style=bubble&font=30');
+await wait(500);
+check((await lateOverlay.locator('html').evaluate(h => getComputedStyle(h).getPropertyValue('--font').trim())) === '22px', 'overlay aberto depois já recebe o tamanho do painel');
+await panel.screenshot({ path: 'build/panel.png' });
+await panel.click('#font-reset'); await wait(300);
+check((await fontOf('#a')) === '18px' && (await fontOf('#b')) === '18px', 'voltar ao padrão restaura a fonte da URL');
 
 check(errors.length === 0, 'sem erros de JS nas páginas' + (errors.length ? ': ' + errors.join(' / ') : ''));
 pumps.forEach(clearInterval);

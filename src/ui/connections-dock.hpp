@@ -3,7 +3,6 @@
 #include "settings.hpp"
 
 #include <QLabel>
-#include <QStackedWidget>
 #include <QToolButton>
 #include <QPointer>
 #include <QTabWidget>
@@ -55,6 +54,8 @@ public:
 	void focusSource(const std::string &source_id);
 	void reloadSource(const std::string &source_id);
 	void closeAll();
+	/* Asks every page to report that it is alive (page timers are throttled while hidden). */
+	void pingAll();
 
 	/* Shows each tab once so every browser gets created (obs-browser creates lazily on show). */
 	void primeCollectors(std::function<void()> done = nullptr);
@@ -81,8 +82,9 @@ private:
 	QCef *cef_;
 	QCefCookieManager *cookies_;
 	PayloadSink sink_;
-	QStackedWidget *stack_;
+	QWidget *summaryPage_;
 	QWidget *pagesPage_;
+	bool pagesShown_ = false;
 	QCefWidget *summaryView_ = nullptr;
 	QLabel *summaryFallback_ = nullptr;
 	std::string summaryUrl_;

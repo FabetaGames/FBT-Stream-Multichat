@@ -55,6 +55,7 @@
 		}
 		if (location.pathname !== "/live_chat") {
 			/* Channel is not live right now: check again in a minute. */
+			window.__OCU_PING = function () { post({ t: "status", s: "waiting" }); };
 			post({ t: "status", s: "waiting", url: location.href });
 			setTimeout(function () { location.reload(); }, 60000);
 			return;
@@ -186,6 +187,18 @@
 
 	/* ---------- status heartbeat ---------- */
 
+	/*
+	 * Timers in hidden pages are throttled hard, so the plugin also calls
+	 * __OCU_PING from outside every few seconds; either one keeps the source alive.
+	 */
+	window.__OCU_TICKS = window.__OCU_TICKS || [];
+	window.__OCU_PING = function () {
+		post({ t: "status", s: "ready" });
+		/* Readers that need upkeep (reconnects, polling) register here instead of trusting page timers. */
+		for (var i = 0; i < window.__OCU_TICKS.length; i++) {
+			try { window.__OCU_TICKS[i](); } catch (e) {}
+		}
+	};
 	post({ t: "status", s: "ready", url: location.href });
-	setInterval(function () { post({ t: "status", s: "ready" }); }, 20000);
+	setInterval(window.__OCU_PING, 20000);
 })();

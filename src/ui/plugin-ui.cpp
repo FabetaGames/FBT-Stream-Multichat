@@ -69,7 +69,11 @@ Controller::Controller()
 	});
 
 	staleTimer_.setInterval(15000);
-	connect(&staleTimer_, &QTimer::timeout, this, [this]() { hub_.expire_stale(ChatHub::now_ms(), 150000); });
+	connect(&staleTimer_, &QTimer::timeout, this, [this]() {
+		if (connections_)
+			connections_->pingAll();
+		hub_.expire_stale(ChatHub::now_ms(), 150000);
+	});
 }
 
 void Controller::createDocks()
@@ -79,6 +83,7 @@ void Controller::createDocks()
 	docksAdded_ = true;
 
 	createWebDock(chatDock_);
+	createWebDock(messagesDock_);
 	createWebDock(activityDock_);
 
 	/* The connections dock gets its content once obs-browser is ready (start()). */
@@ -158,6 +163,7 @@ void Controller::shutdown()
 	if (connections_)
 		connections_->closeAll();
 	closeWebDock(chatDock_);
+	closeWebDock(messagesDock_);
 	closeWebDock(activityDock_);
 	obs_frontend_remove_dock(kConnectionsDockId);
 	delete cookies_;
@@ -263,6 +269,7 @@ void Controller::closeWebDock(WebDock &d)
 void Controller::loadChatView()
 {
 	loadWebDock(chatDock_);
+	loadWebDock(messagesDock_);
 	loadWebDock(activityDock_);
 }
 
@@ -274,6 +281,7 @@ void Controller::applyCore(const PluginSettings &next, bool initial)
 		save_settings(settings_);
 
 	hub_.set_history_size((size_t)std::max(0, settings_.history));
+	hub_.set_overlay_fonts(settings_.font_bubble, settings_.font_clean, settings_.font_compact);
 
 	if (restartServer) {
 		server_.stop();
@@ -380,9 +388,17 @@ void Controller::handleCommand(const std::string &cmd, const std::string &source
 {
 	if (cmd == "openConnections")
 		showConnections(source_id);
-	else if (cmd == "settings")
+	else if (cmd == "openPages") {
+		showConnections(std::string());
+		if (connections_)
+			connections_->showPages(true);
+	} else if (cmd == "settings")
 		openSettings();
-	else if (cmd == "reload" && connections_)
+	else if (cmd == "overlayFont") {
+		/* Remember the sizes chosen in the panel. */
+		hub_.overlay_fonts(settings_.font_bubble, settings_.font_clean, settings_.font_compact);
+		save_settings(settings_);
+	} else if (cmd == "reload" && connections_)
 		connections_->reloadSource(source_id);
 }
 

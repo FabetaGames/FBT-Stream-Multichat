@@ -72,7 +72,9 @@ private:
 
 	QCef *cef_ = nullptr;
 	QCefCookieManager *cookies_ = nullptr;
-	WebDock chatDock_{"unified_chat_dock", "Dock.ChatTitle", "dock.html"};
+	/* The main dock is a control panel; the chat itself has its own dock. */
+	WebDock chatDock_{"unified_chat_dock", "Dock.ChatTitle", "panel.html"};
+	WebDock messagesDock_{"unified_chat_messages", "Dock.MessagesTitle", "dock.html"};
 	WebDock activityDock_{"unified_chat_activity", "Dock.ActivityTitle", "activity.html"};
 	QPointer<QWidget> connectionsHolder_;
 	QPointer<ConnectionsDock> connections_;

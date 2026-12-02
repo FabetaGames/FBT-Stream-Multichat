@@ -77,7 +77,14 @@
 		platforms: (P.str("platforms", "") || "").split(",").filter(Boolean),
 		only: P.str("only", "all")
 	};
-	document.documentElement.style.setProperty("--font", Math.max(8, Math.min(96, P.num("font", 20))) + "px");
+	var urlFont = Math.max(8, Math.min(96, P.num("font", 20)));
+	var styleName = /^(bubble|clean|compact)$/.test(opts.style) ? opts.style : "bubble";
+	document.documentElement.style.setProperty("--font", urlFont + "px");
+	/* Font size chosen in the plugin panel (A−/A+) wins over the URL; 0 means "use the URL". */
+	function applyStyle(fonts) {
+		var f = fonts && fonts[styleName];
+		document.documentElement.style.setProperty("--font", (f > 0 ? f : urlFont) + "px");
+	}
 	document.documentElement.style.setProperty("--lines", Math.max(1, Math.min(40, P.num("lines", 6))));
 	document.body.className = [/^(bubble|clean|compact)$/.test(opts.style) ? opts.style : "bubble",
 		opts.align === "top" ? "top" : "", opts.anim ? "anim" : ""].join(" ");
@@ -120,6 +127,7 @@
 				if (opts.fade === 0) data.items.slice(-opts.max).forEach(function (e) { add(e, false); });
 			} else if (data.t === "delete") UC.applyDelete(chat, data);
 			else if (data.t === "clear") chat.textContent = "";
+			else if (data.t === "style") applyStyle(data.fonts);
 		}
 	});
 })();

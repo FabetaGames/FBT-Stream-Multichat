@@ -36,6 +36,9 @@ PluginSettings load_settings()
 	obs_data_set_default_int(data, "history", 150);
 	s.port = (int)obs_data_get_int(data, "port");
 	s.history = (int)obs_data_get_int(data, "history");
+	s.font_bubble = (int)obs_data_get_int(data, "font_bubble");
+	s.font_clean = (int)obs_data_get_int(data, "font_clean");
+	s.font_compact = (int)obs_data_get_int(data, "font_compact");
 	if (s.port < 1024 || s.port > 65535)
 		s.port = 8765;
 
@@ -76,6 +79,9 @@ void save_settings(const PluginSettings &s)
 	obs_data_t *data = obs_data_create();
 	obs_data_set_int(data, "port", s.port);
 	obs_data_set_int(data, "history", s.history);
+	obs_data_set_int(data, "font_bubble", s.font_bubble);
+	obs_data_set_int(data, "font_clean", s.font_clean);
+	obs_data_set_int(data, "font_compact", s.font_compact);
 	obs_data_array_t *arr = obs_data_array_create();
 	for (const auto &c : s.sources) {
 		obs_data_t *item = obs_data_create();

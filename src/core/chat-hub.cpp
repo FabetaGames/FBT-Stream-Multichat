@@ -161,6 +161,32 @@ void ChatHub::clear()
 	server_.broadcast("{\"t\":\"clear\"}");
 }
 
+std::string ChatHub::style_json_locked() const
+{
+	return "{\"t\":\"style\",\"fonts\":{\"bubble\":" + std::to_string(font_bubble_) +
+	       ",\"clean\":" + std::to_string(font_clean_) + ",\"compact\":" + std::to_string(font_compact_) + "}}";
+}
+
+void ChatHub::set_overlay_fonts(int bubble, int clean, int compact)
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	auto clamp = [](int v) {
+		return v <= 0 ? 0 : std::min(96, std::max(8, v));
+	};
+	font_bubble_ = clamp(bubble);
+	font_clean_ = clamp(clean);
+	font_compact_ = clamp(compact);
+	server_.broadcast(style_json_locked());
+}
+
+void ChatHub::overlay_fonts(int &bubble, int &clean, int &compact) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	bubble = font_bubble_;
+	clean = font_clean_;
+	compact = font_compact_;
+}
+
 void ChatHub::expire_stale(int64_t now, int64_t timeout_ms)
 {
 	std::lock_guard<std::mutex> lock(mutex_);
@@ -224,16 +250,18 @@ void ChatHub::handle_viewer_message(LocalServer::ClientId id, const std::string 
 			}
 			return out + "]}";
 		};
-		std::string history, activity, sources;
+		std::string history, activity, sources, style;
 		{
 			std::lock_guard<std::mutex> lock(mutex_);
 			history = join("history", history_);
 			activity = join("activity", activity_);
 			sources = sources_json_locked();
+			style = style_json_locked();
 		}
 		server_.send(id, sources);
 		server_.send(id, history);
 		server_.send(id, activity);
+		server_.send(id, style);
 	} else if (type == "viewers") {
 		/* Pages may report counts only for native sources; browser collectors report their own. */
 		std::string source_id = json::get_string(text, "sourceId");
@@ -251,11 +279,35 @@ void ChatHub::handle_viewer_message(LocalServer::ClientId id, const std::string 
 		std::string source_id = json::get_string(text, "sourceId");
 		if (cmd == "clear") {
 			clear();
+		} else if (cmd == "overlayFont") {
+			std::string style = json::get_string(text, "style");
+			std::string delta_raw = json::get_raw(text, "delta");
+			int delta = delta_raw.empty() || delta_raw.size() > 4 ? 0 : atoi(delta_raw.c_str());
+			int b, c, k;
+			overlay_fonts(b, c, k);
+			/* The overlay default is 20 px; the first click starts from there. */
+			auto step = [delta](int v) {
+				return (v > 0 ? v : 20) + delta;
+			};
+			if (style == "bubble")
+				b = step(b);
+			else if (style == "clean")
+				c = step(c);
+			else if (style == "compact")
+				k = step(k);
+			else if (style == "reset")
+				b = c = k = 0;
+			else
+				return;
+			set_overlay_fonts(b, c, k);
+			if (on_command_)
+				on_command_("overlayFont", std::string());
 		} else if (cmd == "clearActivity") {
 			std::lock_guard<std::mutex> lock(mutex_);
 			activity_.clear();
 			server_.broadcast("{\"t\":\"clearActivity\"}");
-		} else if ((cmd == "openConnections" || cmd == "reload" || cmd == "settings") && on_command_) {
+		} else if ((cmd == "openConnections" || cmd == "reload" || cmd == "settings" || cmd == "openPages") &&
+			   on_command_) {
 			on_command_(cmd, source_id);
 		}
 	}

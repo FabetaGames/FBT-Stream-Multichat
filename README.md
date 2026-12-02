@@ -33,10 +33,13 @@ O canal do YouTube pode ser informado pelo `@canal`: quando a live começa, o pl
 
 1. Instale o plugin (veja abaixo) e abra o OBS.
 2. **Ferramentas → FBT Stream Multichat: Configurações** → *Adicionar*, escolha a plataforma e preencha o canal/link.
-3. O dock **FBT Stream Multichat** mostra só as mensagens. Passe o mouse sobre ele e clique no botão **☰**
-   (canto superior direito) para abrir o menu: plataformas (clique numa para ocultar/mostrar), tamanho da letra
-   (**A− / A+**, ou Ctrl + roda do mouse) e os botões Plataformas, Configurar e Limpar. Se alguma plataforma estiver
-   com problema, o botão ☰ ganha um ponto vermelho.
+3. O dock **FBT Stream Multichat** é o painel de controle (sem chat): plataformas com ícone, estado e espectadores,
+   tamanho da letra dos overlays *com fundo*, *sem fundo* e *compacto* (A− / A+ muda na hora, na cena) e os botões
+   Configurar, Páginas e login, Limpar chat e Limpar atividades.
+   O chat fica no dock **Chat (FBT Stream Multichat)** (ative em *Docks*) ou em qualquer dock de navegador com
+   `http://127.0.0.1:8765/dock.html`. Com o menu fechado, ele mostra uma faixa com o logo, a bolinha de estado e os
+   espectadores de cada plataforma; o botão **☰** abre o menu (tamanho da letra, opções e **Ocultar tudo, menos o
+   chat**).
 4. O dock **Plataformas (espectadores)** mostra o ícone de cada plataforma, o estado e quantas pessoas estão
    assistindo, mais o total. Para plataformas que pedem login (Facebook, Instagram, X…), clique em
    **Páginas e login** (ou na plataforma) e entre na sua conta uma vez. O login fica salvo.

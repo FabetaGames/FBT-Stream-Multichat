@@ -26,8 +26,7 @@ ConnectionsDock::ConnectionsDock(QCef *cef, QCefCookieManager *cookies, PayloadS
 	auto *bar = new QHBoxLayout();
 	bar->setContentsMargins(6, 4, 6, 2);
 	modeButton_ = new QToolButton(this);
-	connect(modeButton_, &QToolButton::clicked, this,
-		[this]() { showPages(stack_->currentWidget() != pagesPage_); });
+	connect(modeButton_, &QToolButton::clicked, this, [this]() { showPages(!pagesShown_); });
 	bar->addWidget(modeButton_);
 	bar->addStretch(1);
 
@@ -47,22 +46,21 @@ ConnectionsDock::ConnectionsDock(QCef *cef, QCefCookieManager *cookies, PayloadS
 	bar->addWidget(settings);
 	layout->addLayout(bar);
 
-	stack_ = new QStackedWidget(this);
-	layout->addWidget(stack_, 1);
-
-	/* Page 0: summary (filled by setSummaryUrl). */
-	auto *summary = new QWidget(stack_);
-	auto *summaryLayout = new QVBoxLayout(summary);
+	/*
+	 * The summary is never hidden: a browser that is hidden right after it is
+	 * created can stay black. The platform pages open below it on request.
+	 */
+	summaryPage_ = new QWidget(this);
+	auto *summaryLayout = new QVBoxLayout(summaryPage_);
 	summaryLayout->setContentsMargins(0, 0, 0, 0);
 	summaryFallback_ = new QLabel(
-		QString::fromUtf8(obs_module_text(cef_ ? "Dock.Starting" : "Connections.NoBrowser")), summary);
+		QString::fromUtf8(obs_module_text(cef_ ? "Dock.Starting" : "Connections.NoBrowser")), summaryPage_);
 	summaryFallback_->setAlignment(Qt::AlignCenter);
 	summaryFallback_->setWordWrap(true);
 	summaryLayout->addWidget(summaryFallback_, 1);
-	stack_->addWidget(summary);
+	layout->addWidget(summaryPage_, 1);
 
-	/* Page 1: one tab per platform page. */
-	pagesPage_ = new QWidget(stack_);
+	pagesPage_ = new QWidget(this);
 	auto *pagesLayout = new QVBoxLayout(pagesPage_);
 	pagesLayout->setContentsMargins(0, 0, 0, 0);
 	pagesLayout->setSpacing(2);
@@ -80,7 +78,7 @@ ConnectionsDock::ConnectionsDock(QCef *cef, QCefCookieManager *cookies, PayloadS
 	empty_->setWordWrap(true);
 	pagesLayout->addWidget(empty_, 1);
 	tabs_->hide();
-	stack_->addWidget(pagesPage_);
+	layout->addWidget(pagesPage_, 4);
 
 	showPages(false);
 }
@@ -93,10 +91,10 @@ void ConnectionsDock::setSummaryUrl(const std::string &url)
 	if (!cef_)
 		return;
 	if (!summaryView_) {
-		QWidget *summary = stack_->widget(0);
-		summaryView_ = cef_->create_widget(summary, url, cookies_);
-		summary->layout()->addWidget(summaryView_);
+		summaryView_ = cef_->create_widget(summaryPage_, url, cookies_);
+		summaryPage_->layout()->addWidget(summaryView_);
 		summaryFallback_->hide();
+		summaryView_->show();
 	} else {
 		summaryView_->setURL(url);
 	}
@@ -104,7 +102,10 @@ void ConnectionsDock::setSummaryUrl(const std::string &url)
 
 void ConnectionsDock::showPages(bool pages)
 {
-	stack_->setCurrentIndex(pages ? 1 : 0);
+	pagesShown_ = pages;
+	pagesPage_->setVisible(pages);
+	/* With the pages open the summary keeps a compact strip at the top. */
+	summaryPage_->setMaximumHeight(pages ? 150 : QWIDGETSIZE_MAX);
 	modeButton_->setText(
 		QString::fromUtf8(obs_module_text(pages ? "Connections.ShowSummary" : "Connections.ShowPages")));
 	reloadButton_->setVisible(pages);
@@ -234,6 +235,13 @@ void ConnectionsDock::reloadSource(const std::string &source_id)
 		it->second.view->reloadPage();
 }
 
+void ConnectionsDock::pingAll()
+{
+	for (auto &kv : entries_)
+		if (kv.second.view && kv.second.primed)
+			kv.second.view->executeJavaScript("window.__OCU_PING && window.__OCU_PING();");
+}
+
 bool ConnectionsDock::hasUnprimed() const
 {
 	for (const auto &kv : entries_)
@@ -268,7 +276,7 @@ void ConnectionsDock::primeCollectors(std::function<void()> done)
 		return;
 	}
 	priming_ = true;
-	bool wasPages = stack_->currentWidget() == pagesPage_;
+	bool wasPages = pagesShown_;
 	showPages(true);
 	auto finish = [this, wasPages, done]() {
 		if (!wasPages)

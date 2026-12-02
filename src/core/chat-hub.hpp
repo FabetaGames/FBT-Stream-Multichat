@@ -24,10 +24,12 @@ namespace uc {
  *   {"t":"activity","items":[<chat>...]}  recent events only (subs, donations, follows, raids...)
  *   {"t":"sources","items":[{"id","platform","label","state","native","viewers"}...]}
  *   {"t":"clear"}
+ *   {"t":"style","fonts":{"bubble":N,"clean":N,"compact":N}}  overlay font sizes set from the panel (0 = as in the URL)
  * viewer -> server:
  *   {"t":"hello"}                          request history + sources
  *   {"t":"cmd","cmd":"clear"|"clearActivity"|"openConnections"|"reload"|"settings","sourceId"?}
  *   {"t":"viewers","sourceId":"..","n":N}  viewer count for native sources (Twitch)
+ *   {"t":"cmd","cmd":"overlayFont","style":"bubble"|"clean"|"compact","delta":±N}
  *
  * "m" follows the Social Stream Ninja message shape (chatname, chatmessage,
  * chatimg, nameColor, chatbadges, hasDonation, membership, textonly, event...).
@@ -64,6 +66,10 @@ public:
 	void publish_chat(const std::string &source_id, const std::string &message_json);
 
 	void clear();
+
+	/* Overlay font sizes per style; 0 means "use the size in the overlay URL". */
+	void set_overlay_fonts(int bubble, int clean, int compact);
+	void overlay_fonts(int &bubble, int &clean, int &compact) const;
 	/* Marks sources silent for longer than timeout_ms as offline. Call periodically. */
 	void expire_stale(int64_t now_ms, int64_t timeout_ms);
 
@@ -90,6 +96,8 @@ private:
 	std::map<std::string, SourceInfo> sources_;
 	std::vector<std::string> source_order_;
 	CommandHandler on_command_;
+	int font_bubble_ = 0, font_clean_ = 0, font_compact_ = 0;
+	std::string style_json_locked() const;
 };
 
 } // namespace uc

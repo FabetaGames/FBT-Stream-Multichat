@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>FBT Stream Multichat - Painel</title>
+<style>
+	:root { --bg: #1f1f23; --panel: #2a2a30; --line: #3a3a42; --text: #e8e8ee; --muted: #9a9aa6; --accent: #5b8cff; --font: 13px; }
+	html, body { margin: 0; background: var(--bg); color: var(--text); }
+	body { font: var(--font)/1.35 "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif; }
+	button { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 0.2em 0.6em; cursor: pointer; }
+	button:hover { border-color: var(--accent); }
+	.small { font-size: 0.85em; padding: 0.1em 0.5em; }
+
+	section { padding: 0.55em 0.7em; border-bottom: 1px solid var(--line); }
+	h2 { margin: 0 0 0.45em; font-size: 0.78em; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 0.4em; }
+	h2 .spacer { flex: 1 1 auto; }
+
+	#total { font-size: 1.25em; font-weight: 800; }
+	#total small { font-size: 0.65em; font-weight: 400; color: var(--muted); }
+
+	.row { display: flex; align-items: center; gap: 0.55em; padding: 0.28em 0; }
+	.plat { cursor: pointer; border-radius: 5px; padding: 0.28em 0.3em; margin: 0 -0.3em; }
+	.plat:hover { background: rgba(255,255,255,0.05); }
+	.plat.native { cursor: default; }
+	.plat.native:hover { background: none; }
+	.picon { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; border-radius: 5px; overflow: hidden; }
+	.picon img { width: 100%; height: 100%; object-fit: contain; }
+	.picon-tag { font-weight: 800; }
+	.who { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.dot { width: 0.65em; height: 0.65em; border-radius: 50%; background: var(--muted); flex: 0 0 auto; }
+	.plat[data-state="live"] .dot, .plat[data-state="connected"] .dot { background: #3ddc84; }
+	.plat[data-state="waiting"] .dot { background: #f5c451; }
+	.plat[data-state="offline"] .dot, .plat[data-state="error"] .dot { background: #ff5c5c; }
+	.viewers { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 3.2em; text-align: right; }
+	.viewers.unknown { color: var(--muted); font-weight: 400; }
+	#empty { color: var(--muted); padding: 0.3em 0; display: none; }
+
+	.font-row .name { flex: 1 1 auto; }
+	.font-row .val { min-width: 3.4em; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+	.preview { display: inline-block; width: 1.6em; height: 1.1em; border-radius: 3px; vertical-align: middle; margin-right: 0.35em; }
+	.preview.bubble { background: rgba(14, 14, 20, 0.9); border: 1px solid #555; }
+	.preview.clean { background: repeating-conic-gradient(#555 0 25%, #333 0 50%) 0 0 / 8px 8px; }
+	.preview.compact { background: linear-gradient(#444, #444) center / 100% 2px no-repeat; }
+	.note { color: var(--muted); font-size: 0.82em; margin-top: 0.35em; }
+
+	.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4em; }
+	.actions button { width: 100%; }
+	#offline { display: none; text-align: center; padding: 3px; font-size: 11px; background: #4a2020; color: #ffb3b3; }
+</style>
+</head>
+<body>
+<div id="offline">Reconectando ao plugin…</div>
+
+<section>
+	<h2>Plataformas <span class="spacer"></span>
+		<button class="small" id="a-minus" title="Diminuir letras deste painel">A&minus;</button>
+		<button class="small" id="a-plus" title="Aumentar letras deste painel">A+</button>
+	</h2>
+	<div id="total">&mdash;</div>
+	<div id="list"></div>
+	<div id="empty">Nenhuma plataforma configurada.</div>
+</section>
+
+<section>
+	<h2>Tamanho da letra nos overlays</h2>
+	<div class="row font-row" data-style="bubble">
+		<span class="name"><span class="preview bubble"></span>Com fundo</span>
+		<button class="small minus">A&minus;</button><span class="val"></span><button class="small plus">A+</button>
+	</div>
+	<div class="row font-row" data-style="clean">
+		<span class="name"><span class="preview clean"></span>Sem fundo</span>
+		<button class="small minus">A&minus;</button><span class="val"></span><button class="small plus">A+</button>
+	</div>
+	<div class="row font-row" data-style="compact">
+		<span class="name"><span class="preview compact"></span>Compacto</span>
+		<button class="small minus">A&minus;</button><span class="val"></span><button class="small plus">A+</button>
+	</div>
+	<div class="note">Muda na hora em todos os overlays desse estilo na cena. <a href="#" id="font-reset" style="color: var(--accent)">Voltar ao tamanho de cada fonte</a></div>
+</section>
+
+<section>
+	<h2>Ações</h2>
+	<div class="actions">
+		<button id="btn-settings" title="Adicionar ou editar plataformas">&#9881; Configurar</button>
+		<button id="btn-pages">Páginas e login</button>
+		<button id="btn-clear">Limpar chat</button>
+		<button id="btn-clear-act">Limpar atividades</button>
+	</div>
+</section>
+
+<script src="common.js"></script>
+<script>
+(function () {
+	var list = document.getElementById("list");
+	var sources = [];
+	var fonts = { bubble: 0, clean: 0, compact: 0 };
+	var STATE = { live: "recebendo chat", connected: "conectado", waiting: "aguardando (live não começou ou página carregando)", offline: "sem sinal", error: "erro: confira o canal/link" };
+
+	var bump = UC.fontSizer("fbt-panel-font", 10, 28, 13, function (size) {
+		document.documentElement.style.setProperty("--font", size + "px");
+		render();
+	});
+	document.getElementById("a-minus").onclick = function () { bump(-1); };
+	document.getElementById("a-plus").onclick = function () { bump(1); };
+
+	var conn = UC.connect({
+		onOpen: function () { document.getElementById("offline").style.display = "none"; },
+		onClose: function () { document.getElementById("offline").style.display = "block"; },
+		onMessage: function (data) {
+			if (data.t === "sources") { sources = data.items || []; render(); }
+			else if (data.t === "style") { fonts = data.fonts || fonts; renderFonts(); }
+		}
+	});
+	UC.trackTwitchViewers(function () { return sources; }, conn);
+
+	function render() {
+		if (!list) return;
+		list.textContent = "";
+		document.getElementById("empty").style.display = sources.length ? "none" : "block";
+		var fontPx = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--font")) || 13;
+		var total = 0, known = 0;
+		sources.forEach(function (s) {
+			var p = UC.platform(s.platform);
+			var row = document.createElement("div");
+			row.className = "row plat" + (s.native ? " native" : "");
+			row.dataset.state = s.state;
+			row.title = p.name + " — " + (STATE[s.state] || s.state) + (s.native ? "" : "\nClique para abrir a página (login)");
+			row.appendChild(UC.platformIcon(s.platform, Math.round(fontPx * 1.5)));
+			var who = document.createElement("span");
+			who.className = "who";
+			who.textContent = s.label;
+			row.appendChild(who);
+			var dot = document.createElement("span");
+			dot.className = "dot";
+			row.appendChild(dot);
+			var v = document.createElement("span");
+			v.className = "viewers" + (s.viewers == null ? " unknown" : "");
+			v.textContent = UC.formatCount(s.viewers);
+			row.appendChild(v);
+			if (s.viewers != null) { total += s.viewers; known++; }
+			if (!s.native) row.onclick = function () { conn.send({ t: "cmd", cmd: "openConnections", sourceId: s.id }); };
+			list.appendChild(row);
+		});
+		var t = document.getElementById("total");
+		t.textContent = known ? UC.formatCount(total) + " " : "— ";
+		var small = document.createElement("small");
+		small.textContent = "espectadores no total";
+		t.appendChild(small);
+	}
+
+	function renderFonts() {
+		document.querySelectorAll(".font-row").forEach(function (row) {
+			var f = fonts[row.dataset.style];
+			row.querySelector(".val").textContent = f > 0 ? f + "px" : "padrão";
+		});
+	}
+	document.querySelectorAll(".font-row").forEach(function (row) {
+		var send = function (delta) { conn.send({ t: "cmd", cmd: "overlayFont", style: row.dataset.style, delta: delta }); };
+		row.querySelector(".minus").onclick = function () { send(-1); };
+		row.querySelector(".plus").onclick = function () { send(1); };
+	});
+	document.getElementById("font-reset").onclick = function (e) {
+		e.preventDefault();
+		conn.send({ t: "cmd", cmd: "overlayFont", style: "reset", delta: 0 });
+	};
+	renderFonts();
+
+	document.getElementById("btn-settings").onclick = function () { conn.send({ t: "cmd", cmd: "settings" }); };
+	document.getElementById("btn-pages").onclick = function () { conn.send({ t: "cmd", cmd: "openPages" }); };
+	document.getElementById("btn-clear").onclick = function () { conn.send({ t: "cmd", cmd: "clear" }); };
+	document.getElementById("btn-clear-act").onclick = function () { conn.send({ t: "cmd", cmd: "clearActivity" }); };
+})();
+</script>
+</body>
+</html>

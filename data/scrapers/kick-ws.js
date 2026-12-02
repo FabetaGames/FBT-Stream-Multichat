@@ -157,6 +157,7 @@
 
 	function connect() {
 		if (!channel || !channel.chatroom || !channel.chatroom.id) return;
+		if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
 		try {
 			ws = new WebSocket(PUSHER_URL);
 		} catch (e) {
@@ -187,17 +188,13 @@
 			}
 			try { handleEvent(msg.event, data || {}); } catch (err) { console.error("[fbt-multichat] kick", err); }
 		};
+		var self = ws;
 		ws.onclose = function () {
-			ws = null;
+			if (ws === self) ws = null;
 			setTimeout(connect, 5000);
 		};
 		ws.onerror = function () {};
 	}
-
-	/* Pusher pings about every 2 minutes; silence for longer means a dead socket. */
-	setInterval(function () {
-		if (ws && ws.readyState === 1 && Date.now() - lastActivity > 300000) ws.close();
-	}, 30000);
 
 	function fetchChannel() {
 		return fetch("/api/v2/channels/" + encodeURIComponent(slug), {
@@ -215,23 +212,58 @@
 		post({ t: "viewers", n: isFinite(n) ? n : 0, live: !!live });
 	}
 
+	var fetching = false;
+	var nextStart = 0;
 	var retry = 5000;
+	var lastViewers = 0;
 	function start() {
+		if (fetching || channel) return;
+		fetching = true;
 		fetchChannel()
 			.then(function (ch) {
+				fetching = false;
 				channel = ch;
+				lastViewers = Date.now();
 				reportViewers(ch);
 				connect();
-				setInterval(function () {
-					fetchChannel().then(reportViewers).catch(function () {});
-				}, VIEWERS_EVERY_MS);
 			})
 			.catch(function (err) {
+				fetching = false;
 				console.warn("[fbt-multichat] kick: canal indisponível (" + err.message + "), tentando de novo");
 				post({ t: "status", s: "waiting" });
+				nextStart = Date.now() + retry;
 				setTimeout(start, retry);
 				retry = Math.min(retry * 2, 60000);
 			});
 	}
+
+	/*
+	 * Upkeep. Hidden pages get their timers throttled almost to a stop, so this
+	 * runs from both a page timer and the plugin's periodic __OCU_PING call.
+	 * Pusher drops clients that stay silent, so ping when idle and reconnect
+	 * whenever the socket is gone.
+	 */
+	function tick() {
+		var now = Date.now();
+		if (!channel) {
+			if (now >= nextStart) start();
+			return;
+		}
+		if (!ws || ws.readyState === 3) {
+			ws = null;
+			connect();
+		} else if (ws.readyState === 1) {
+			var idle = now - lastActivity;
+			if (idle > 150000) ws.close();
+			else if (idle > 50000) ws.send(JSON.stringify({ event: "pusher:ping", data: {} }));
+		}
+		if (now - lastViewers > 60000) {
+			lastViewers = now;
+			fetchChannel().then(reportViewers).catch(function () {});
+		}
+	}
+	(window.__OCU_TICKS = window.__OCU_TICKS || []).push(tick);
+	setInterval(tick, 20000);
+
 	start();
 })();

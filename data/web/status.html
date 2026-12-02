@@ -26,8 +26,7 @@
 	.picon-tag { font-size: 9px; font-weight: 800; }
 	.who { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: 0 0 auto; }
-	.row[data-state="live"] .dot { background: #3ddc84; }
-	.row[data-state="connected"] .dot { background: #8bd3ff; }
+	.row[data-state="live"] .dot, .row[data-state="connected"] .dot { background: #3ddc84; }
 	.row[data-state="waiting"] .dot { background: #f5c451; }
 	.row[data-state="offline"] .dot, .row[data-state="error"] .dot { background: #ff5c5c; }
 	.viewers { font-weight: 700; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 4px; }
