@@ -15,7 +15,8 @@ int main(int argc, char **argv)
 			 {"gosh1", "gosh", "Gosh Teste"},
 			 {"tw1", "twitch", "gaules", "connected", true, 0, -1, "gaules"},
 			 {"yt1", "youtube", "Canal YT", "waiting"},
-			 {"cu1", "custom", "Meu site"}, {"ki1", "kick", "canalkick"}});
+			 {"cu1", "custom", "Meu site"},
+			 {"ki1", "kick", "canalkick"}});
 	std::map<std::string, std::unique_ptr<TitleRelay>> relays;
 	auto sink = [&](const std::string &sid, const std::string &json) {
 		hub.ingest_collector(sid, json);
