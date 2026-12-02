@@ -254,13 +254,24 @@
 
 	var metaEndpoint = "/youtubei/v1/updated_metadata?key=" + encodeURIComponent(apiKey) + "&prettyPrint=false";
 	var lastViewers = 0;
-	function pollViewers() {
-		if (!videoId) return;
-		lastViewers = Date.now();
-		fetch(metaEndpoint, {
+	var viewerWarned = false;
+
+	function parseCount(value) {
+		var n = parseInt(String(value == null ? "" : value).replace(/[^\d]/g, ""), 10);
+		return isFinite(n) ? n : null;
+	}
+
+	/* Path 1: the endpoint the watch page uses to refresh "N watching now". */
+	function viewersFromMetadata() {
+		var client = (context && context.client) || {};
+		return fetch(metaEndpoint, {
 			method: "POST",
 			credentials: "include",
-			headers: { "Content-Type": "application/json" },
+			headers: {
+				"Content-Type": "application/json",
+				"X-Youtube-Client-Name": "1",
+				"X-Youtube-Client-Version": client.clientVersion || ""
+			},
 			body: JSON.stringify({ context: context, videoId: videoId })
 		})
 			.then(function (r) { return r.ok ? r.json() : null; })
@@ -270,13 +281,40 @@
 					var v = actions[i].updateViewershipAction;
 					var r = v && v.viewCount && v.viewCount.videoViewCountRenderer;
 					if (!r) continue;
-					var raw = r.originalViewCount || text(r.viewCount) || "";
-					var n = parseInt(String(raw).replace(/[^\d]/g, ""), 10);
-					if (isFinite(n)) post({ t: "viewers", n: n });
-					return;
+					var n = parseCount(r.originalViewCount);
+					if (n == null) n = parseCount(text(r.extraShortViewCount) || text(r.unlabeledViewCountValue) || text(r.viewCount));
+					if (n != null) return n;
 				}
-			})
-			.catch(function () {});
+				return null;
+			});
+	}
+
+	/* Path 2: the number written in the watch page itself. */
+	function viewersFromWatchPage() {
+		return fetch("/watch?v=" + encodeURIComponent(videoId), { credentials: "include" })
+			.then(function (r) { return r.ok ? r.text() : ""; })
+			.then(function (html) {
+				var m = html.match(/"originalViewCount"\s*:\s*"(\d+)"/) ||
+					html.match(/"videoViewCountRenderer"\s*:\s*\{\s*"viewCount"\s*:\s*\{\s*"runs"\s*:\s*\[\s*\{\s*"text"\s*:\s*"([\d.,\s\u00a0]+)"/) ||
+					html.match(/"concurrentViewers"\s*:\s*"(\d+)"/);
+				return m ? parseCount(m[1]) : null;
+			});
+	}
+
+	function pollViewers() {
+		if (!videoId) return;
+		lastViewers = Date.now();
+		viewersFromMetadata()
+			.catch(function () { return null; })
+			.then(function (n) { return n != null ? n : viewersFromWatchPage().catch(function () { return null; }); })
+			.then(function (n) {
+				if (n != null) {
+					post({ t: "viewers", n: n });
+				} else if (!viewerWarned) {
+					viewerWarned = true;
+					console.warn("[fbt-multichat] youtube: contagem de espectadores indisponível");
+				}
+			});
 	}
 
 	/* ---------- clock (Web Worker: not throttled while hidden) ---------- */

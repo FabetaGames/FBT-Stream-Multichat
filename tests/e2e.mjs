@@ -360,7 +360,12 @@ await ctx.route('https://www.youtube.com/**', async r => {
       : body.continuation === 'C1' ? [ytAction('y1', 'Espectador', 'repetida'), { markChatItemAsDeletedAction: { targetItemId: 'y1' } }] : [];
     return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ continuationContents: { liveChatContinuation: { continuations: [{ invalidationContinuationData: { continuation: body.continuation === 'C0' ? 'C1' : 'C2', timeoutMs: 1000 } }], actions } } }) });
   }
-  if (u.includes('/youtubei/v1/updated_metadata')) return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ actions: [{ updateViewershipAction: { viewCount: { videoViewCountRenderer: { viewCount: { simpleText: '1.234 assistindo' }, originalViewCount: '1234' } } } }] }) });
+  if (u.includes('/youtubei/v1/updated_metadata')) {
+    const vid = JSON.parse(r.request().postData()).videoId;
+    if (vid === 'Zz9_watchPg') return r.fulfill({ status: 400, body: '{}' });
+    return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ actions: [{ updateViewershipAction: { viewCount: { videoViewCountRenderer: { viewCount: { simpleText: '1.234 assistindo' }, originalViewCount: '1234' } } } }] }) });
+  }
+  if (u.includes('/watch?v=Zz9_watchPg')) return r.fulfill({ contentType: 'text/html', body: '<html><script>var ytInitialData={"viewCount":{"videoViewCountRenderer":{"viewCount":{"runs":[{"text":"57"},{"text":" assistindo agora"}]},"isLive":true}}}</script></html>' });
   return r.fallback();
 });
 await openCollector('yt1', 'youtube', ['youtube-api.js', 'lazy:ssn/youtube.js'], 'https://www.youtube.com/live_chat?is_popout=1&v=Ab3_dE-fGhI');
@@ -372,6 +377,9 @@ check(await dock.locator('.msg[data-source="yt1"] .name', { hasText: 'Generoso' 
 check(await dock.locator('.msg[data-source="yt1"].donation .donation-amount', { hasText: 'R$ 10,00' }).count() === 1, 'YouTube: valor do Super Chat destacado');
 check(await dock.locator('.msg[data-source="yt1"][data-id="y1"]').count() === 0, 'YouTube: mensagem apagada pela moderação some (e repetida não duplica)');
 check(await panel.locator('.plat', { hasText: 'Canal YT' }).locator('.viewers').textContent() === '1.234', 'YouTube: espectadores aparecem no painel');
+await openCollector('yt1', 'youtube', ['youtube-api.js'], 'https://www.youtube.com/live_chat?is_popout=1&v=Zz9_watchPg');
+await wait(2500);
+check(await panel.locator('.plat', { hasText: 'Canal YT' }).locator('.viewers').textContent() === '57', 'YouTube: se o primeiro caminho falha, lê os espectadores da página do vídeo');
 
 check(errors.length === 0, 'sem erros de JS nas páginas' + (errors.length ? ': ' + errors.join(' / ') : ''));
 pumps.forEach(clearInterval);
