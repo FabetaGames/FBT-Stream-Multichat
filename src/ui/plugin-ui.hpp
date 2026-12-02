@@ -47,6 +47,19 @@ private:
 	void showConnections(const std::string &source_id);
 	std::string readDataFile(const std::string &relative);
 	std::string buildCollectorScript(const SourceConfig &c, const std::string &url);
+	/* A dock that only shows one page of the local server (chat, activity). */
+	struct WebDock {
+		const char *id;
+		const char *title_key;
+		const char *page;
+		QPointer<QWidget> holder;
+		QCefWidget *view = nullptr;
+		QLabel *message = nullptr;
+		std::string url;
+	};
+	void createWebDock(WebDock &d);
+	void loadWebDock(WebDock &d);
+	void closeWebDock(WebDock &d);
 	void loadChatView();
 
 	PluginSettings settings_;
@@ -55,16 +68,14 @@ private:
 	std::vector<std::unique_ptr<TwitchIrc>> twitch_;
 	std::map<std::string, std::string> file_cache_;
 	std::vector<SourceConfig> collectorSources_;
-	std::string chatUrl_;
 	bool coreStarted_ = false;
 
 	QCef *cef_ = nullptr;
 	QCefCookieManager *cookies_ = nullptr;
-	QPointer<QWidget> chatDock_;
+	WebDock chatDock_{"unified_chat_dock", "Dock.ChatTitle", "dock.html"};
+	WebDock activityDock_{"unified_chat_activity", "Dock.ActivityTitle", "activity.html"};
 	QPointer<QWidget> connectionsHolder_;
 	QPointer<ConnectionsDock> connections_;
-	QCefWidget *chatView_ = nullptr;
-	QLabel *chatMessage_ = nullptr;
 	QTimer staleTimer_;
 	bool started_ = false;
 	bool docksAdded_ = false;

@@ -20,6 +20,15 @@ int64_t ChatHub::now_ms()
 	return duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count();
 }
 
+bool ChatHub::is_activity(const std::string &m)
+{
+	std::string event = json::get_string(m, "event");
+	if (event == "viewer_update")
+		return false;
+	return !event.empty() || !json::get_string(m, "hasDonation").empty() ||
+	       !json::get_string(m, "membership").empty();
+}
+
 void ChatHub::set_history_size(size_t n)
 {
 	std::lock_guard<std::mutex> lock(mutex_);
@@ -135,6 +144,11 @@ void ChatHub::publish_chat(const std::string &source_id, const std::string &mess
 	history_.push_back(envelope);
 	while (history_.size() > history_size_)
 		history_.pop_front();
+	if (is_activity(message_json)) {
+		activity_.push_back(envelope);
+		while (activity_.size() > 200)
+			activity_.pop_front();
+	}
 
 	touch_locked(source_id, "live");
 	server_.broadcast(envelope);
@@ -199,22 +213,27 @@ void ChatHub::handle_viewer_message(LocalServer::ClientId id, const std::string 
 		return;
 	std::string type = json::get_string(text, "t");
 	if (type == "hello") {
-		std::string history = "{\"t\":\"history\",\"items\":[";
-		std::string sources;
+		auto join = [](const char *kind, const std::deque<std::string> &items) {
+			std::string out = std::string("{\"t\":\"") + kind + "\",\"items\":[";
+			bool first = true;
+			for (const auto &h : items) {
+				if (!first)
+					out += ",";
+				first = false;
+				out += h;
+			}
+			return out + "]}";
+		};
+		std::string history, activity, sources;
 		{
 			std::lock_guard<std::mutex> lock(mutex_);
-			bool first = true;
-			for (const auto &h : history_) {
-				if (!first)
-					history += ",";
-				first = false;
-				history += h;
-			}
+			history = join("history", history_);
+			activity = join("activity", activity_);
 			sources = sources_json_locked();
 		}
-		history += "]}";
 		server_.send(id, sources);
 		server_.send(id, history);
+		server_.send(id, activity);
 	} else if (type == "viewers") {
 		/* Pages may report counts only for native sources; browser collectors report their own. */
 		std::string source_id = json::get_string(text, "sourceId");
@@ -232,6 +251,10 @@ void ChatHub::handle_viewer_message(LocalServer::ClientId id, const std::string 
 		std::string source_id = json::get_string(text, "sourceId");
 		if (cmd == "clear") {
 			clear();
+		} else if (cmd == "clearActivity") {
+			std::lock_guard<std::mutex> lock(mutex_);
+			activity_.clear();
+			server_.broadcast("{\"t\":\"clearActivity\"}");
 		} else if ((cmd == "openConnections" || cmd == "reload" || cmd == "settings") && on_command_) {
 			on_command_(cmd, source_id);
 		}

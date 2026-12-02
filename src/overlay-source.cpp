@@ -30,6 +30,7 @@ std::string build_query(obs_data_t *s)
 	q += "&events=" + std::string(obs_data_get_bool(s, "events") ? "1" : "0");
 	q += "&align=" + std::string(obs_data_get_string(s, "align"));
 	q += "&anim=" + std::string(obs_data_get_bool(s, "animate") ? "1" : "0");
+	q += "&only=" + std::string(obs_data_get_string(s, "content"));
 	return q;
 }
 
@@ -96,6 +97,7 @@ void update(void *data, obs_data_t *settings)
 void get_defaults(obs_data_t *s)
 {
 	obs_data_set_default_string(s, "style", "bubble");
+	obs_data_set_default_string(s, "content", "all");
 	obs_data_set_default_int(s, "font_size", 20);
 	obs_data_set_default_int(s, "max_messages", 30);
 	obs_data_set_default_int(s, "fade_seconds", 0);
@@ -118,6 +120,12 @@ obs_properties_t *get_properties(void *)
 	obs_property_list_add_string(style, obs_module_text("Overlay.Style.Bubble"), "bubble");
 	obs_property_list_add_string(style, obs_module_text("Overlay.Style.Clean"), "clean");
 	obs_property_list_add_string(style, obs_module_text("Overlay.Style.Compact"), "compact");
+
+	obs_property_t *content = obs_properties_add_list(p, "content", obs_module_text("Overlay.Content"),
+							  OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_STRING);
+	obs_property_list_add_string(content, obs_module_text("Overlay.Content.All"), "all");
+	obs_property_list_add_string(content, obs_module_text("Overlay.Content.Chat"), "chat");
+	obs_property_list_add_string(content, obs_module_text("Overlay.Content.Activity"), "activity");
 
 	obs_property_t *align = obs_properties_add_list(p, "align", obs_module_text("Overlay.Align"),
 							OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_STRING);

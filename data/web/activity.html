@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>FBT Stream Multichat - Atividades</title>
+<style>
+	:root { --bg: #1f1f23; --panel: #2a2a30; --line: #3a3a42; --text: #e8e8ee; --muted: #9a9aa6; --accent: #5b8cff; --font: 13px; }
+	html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
+	body { font: var(--font)/1.4 "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif; display: flex; flex-direction: column; overflow: hidden; }
+	body.transparent, html.transparent { background: transparent; }
+	button { font: 12px/1.4 "Segoe UI", "Inter", Arial, sans-serif; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 2px 8px; cursor: pointer; }
+	button:hover { border-color: var(--accent); }
+
+	#menu-btn { position: absolute; top: 6px; right: 10px; z-index: 5; width: 28px; height: 24px; padding: 0; font-size: 15px;
+		background: rgba(42, 42, 48, 0.92); opacity: 0; transition: opacity 0.15s; }
+	body:hover #menu-btn { opacity: 0.75; }
+	#menu-btn:hover, body.menu-open #menu-btn { opacity: 1; }
+	body.transparent #menu-btn, body.transparent #menu { display: none !important; }
+
+	#menu { display: none; border-bottom: 1px solid var(--line); background: #24242a; padding: 6px 44px 6px 6px; }
+	body.menu-open #menu { display: block; }
+	#menu .row { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+	#menu .row + .row { margin-top: 6px; }
+	#menu .label { color: var(--muted); font-size: 11px; margin-right: 2px; }
+	#menu .spacer { flex: 1 1 auto; }
+	#font-size { font-size: 11px; color: var(--muted); min-width: 30px; text-align: center; }
+	.kind-toggle { font-size: 11px; }
+	.kind-toggle.off { opacity: 0.4; text-decoration: line-through; }
+
+	#list { flex: 1 1 auto; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 5px; }
+	#empty { color: var(--muted); text-align: center; padding: 30px 16px; }
+	body.transparent #empty { display: none; }
+
+	.act { display: flex; gap: 0.6em; align-items: flex-start; background: var(--panel); border-radius: 7px; padding: 0.5em 0.65em;
+		border-left: 4px solid var(--kind); overflow-wrap: anywhere; animation: pop 0.3s ease-out; }
+	body.transparent .act { background: rgba(14, 14, 20, 0.78); }
+	@keyframes pop { from { opacity: 0; transform: translateY(-0.4em); } to { opacity: 1; transform: none; } }
+	.act .kicon { font-size: 1.35em; line-height: 1.2; flex: 0 0 auto; }
+	.act .body { min-width: 0; flex: 1 1 auto; }
+	.act .head { display: flex; align-items: center; gap: 0.35em; flex-wrap: wrap; }
+	.act .picon { border-radius: 4px; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; }
+	.act .picon img { width: 100%; height: 100%; object-fit: contain; }
+	.act .picon-tag { font-weight: 800; }
+	.act .name { font-weight: 700; }
+	.act .amount { font-size: 0.9em; font-weight: 800; color: #111; background: #ffd34d; padding: 0 0.45em; border-radius: 0.3em; }
+	.act .time { color: var(--muted); font-size: 0.75em; margin-left: auto; }
+	.act .content { color: #d6d6de; margin-top: 0.1em; }
+	.act .content img.emote { height: 1.5em; vertical-align: middle; }
+	.act .content-img { display: block; max-height: 4em; margin-top: 0.2em; }
+</style>
+</head>
+<body>
+<button id="menu-btn" title="Menu: tipos de atividade, tamanho da letra e opções">&#9776;</button>
+<div id="menu">
+	<div class="row" id="kinds"><span class="label">Mostrar</span></div>
+	<div class="row">
+		<span class="label">Letra</span>
+		<button id="a-minus" title="Diminuir letras">A&minus;</button>
+		<span id="font-size"></span>
+		<button id="a-plus" title="Aumentar letras">A+</button>
+		<span class="spacer"></span>
+		<button id="btn-clear" title="Limpar as atividades">Limpar</button>
+	</div>
+</div>
+<div id="list"></div>
+<div id="empty">Nenhuma atividade ainda.<br>Doações, inscrições, seguidores e raids aparecem aqui.</div>
+<script src="common.js"></script>
+<script>
+(function () {
+	var P = UC.params();
+	var transparent = P.bool("transparent", false);
+	if (transparent) { document.body.classList.add("transparent"); document.documentElement.classList.add("transparent"); }
+	var MAX = Math.max(5, Math.min(300, P.num("max", 150)));
+	var list = document.getElementById("list");
+	var empty = document.getElementById("empty");
+
+	/* which kinds are shown: URL ?kinds=donation,sub wins, otherwise the saved choice */
+	var shown = { donation: 1, sub: 1, follow: 1, raid: 1, other: 1 };
+	var urlKinds = P.str("kinds", "");
+	if (urlKinds) {
+		shown = {};
+		urlKinds.split(",").forEach(function (k) { shown[k.trim()] = 1; });
+	} else {
+		try { var saved = JSON.parse(localStorage.getItem("fbt-activity-kinds") || "null"); if (saved) shown = saved; } catch (e) {}
+	}
+
+	var kindsRow = document.getElementById("kinds");
+	Object.keys(UC.ACTIVITY).forEach(function (k) {
+		var b = document.createElement("button");
+		b.className = "kind-toggle" + (shown[k] ? "" : " off");
+		b.textContent = UC.ACTIVITY[k].icon + " " + UC.ACTIVITY[k].label;
+		b.onclick = function () {
+			if (shown[k]) delete shown[k]; else shown[k] = 1;
+			b.classList.toggle("off", !shown[k]);
+			try { localStorage.setItem("fbt-activity-kinds", JSON.stringify(shown)); } catch (e) {}
+			list.querySelectorAll('.act[data-kind="' + k + '"]').forEach(function (el) { el.style.display = shown[k] ? "" : "none"; });
+			updateEmpty();
+		};
+		kindsRow.appendChild(b);
+	});
+
+	var menuOpen = false;
+	try { menuOpen = localStorage.getItem("fbt-activity-menu") === "1"; } catch (e) {}
+	function setMenu(open) {
+		menuOpen = open;
+		document.body.classList.toggle("menu-open", open);
+		try { localStorage.setItem("fbt-activity-menu", open ? "1" : "0"); } catch (e) {}
+	}
+	setMenu(menuOpen && !transparent);
+	document.getElementById("menu-btn").onclick = function () { setMenu(!menuOpen); };
+
+	var bump = UC.fontSizer(transparent ? "fbt-activity-font-overlay" : "fbt-activity-font", 9, 40, P.num("font", transparent ? 18 : 13), function (size) {
+		document.documentElement.style.setProperty("--font", size + "px");
+		document.getElementById("font-size").textContent = size + "px";
+	});
+	document.getElementById("a-minus").onclick = function () { bump(-1); };
+	document.getElementById("a-plus").onclick = function () { bump(1); };
+	list.addEventListener("wheel", function (e) {
+		if (!e.ctrlKey) return;
+		e.preventDefault();
+		bump(e.deltaY < 0 ? 1 : -1);
+	}, { passive: false });
+
+	function updateEmpty() {
+		var visible = Array.prototype.some.call(list.children, function (el) { return el.style.display !== "none"; });
+		empty.style.display = visible ? "none" : "block";
+	}
+
+	function render(env) {
+		var kind = UC.activityKind(env);
+		if (!kind) return null;
+		var info = UC.ACTIVITY[kind];
+		var m = env.m || {};
+		var row = document.createElement("div");
+		row.className = "act";
+		row.dataset.kind = kind;
+		row.dataset.source = env.sourceId || "";
+		if (m.id != null && m.id !== "") row.dataset.id = String(m.id);
+		if (m.meta && m.meta.messageId != null) row.dataset.mid = String(m.meta.messageId);
+		if (m.userid != null && m.userid !== "") row.dataset.uid = String(m.userid);
+		row.style.setProperty("--kind", info.color);
+		if (!shown[kind]) row.style.display = "none";
+
+		var icon = document.createElement("span");
+		icon.className = "kicon";
+		icon.textContent = info.icon;
+		row.appendChild(icon);
+
+		var body = document.createElement("div");
+		body.className = "body";
+		var head = document.createElement("div");
+		head.className = "head";
+		var fontPx = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--font")) || 13;
+		head.appendChild(UC.platformIcon(env.platform, Math.round(fontPx * 1.2)));
+		if (m.chatname) {
+			var name = document.createElement("span");
+			name.className = "name";
+			name.textContent = String(m.chatname).slice(0, 80);
+			head.appendChild(name);
+		}
+		if (m.hasDonation) {
+			var amount = document.createElement("span");
+			amount.className = "amount";
+			amount.textContent = String(m.hasDonation).slice(0, 40);
+			head.appendChild(amount);
+		} else if (m.membership && kind === "sub") {
+			var mem = document.createElement("span");
+			mem.className = "amount";
+			mem.style.background = "#3ddc84";
+			mem.textContent = String(m.membership).slice(0, 30);
+			head.appendChild(mem);
+		}
+		var t = document.createElement("span");
+		t.className = "time";
+		var d = new Date(env.ts || Date.now());
+		t.textContent = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
+		head.appendChild(t);
+		body.appendChild(head);
+
+		var content = document.createElement("div");
+		content.className = "content";
+		if (m.textonly) content.textContent = String(m.chatmessage || "");
+		else UC.sanitizeInto(content, String(m.chatmessage || ""));
+		if (!content.textContent.trim() && !content.querySelector("img")) content.textContent = info.verb || String(m.event || "");
+		if (m.contentimg) {
+			var ci = document.createElement("img");
+			ci.className = "content-img";
+			ci.referrerPolicy = "no-referrer";
+			ci.src = m.contentimg;
+			if (/^(https?:|data:image\/)/.test(ci.src)) content.appendChild(ci);
+		}
+		body.appendChild(content);
+		row.appendChild(body);
+		return row;
+	}
+
+	/* newest on top */
+	function add(env) {
+		var row = render(env);
+		if (!row) return;
+		list.insertBefore(row, list.firstChild);
+		while (list.children.length > MAX) list.removeChild(list.lastChild);
+		updateEmpty();
+	}
+
+	var conn = UC.connect({
+		onMessage: function (data) {
+			if (data.t === "chat") add(data);
+			else if (data.t === "activity") { list.textContent = ""; data.items.forEach(add); updateEmpty(); }
+			else if (data.t === "delete") { UC.applyDelete(list, data); updateEmpty(); }
+			else if (data.t === "clearActivity") { list.textContent = ""; updateEmpty(); }
+		}
+	});
+	document.getElementById("btn-clear").onclick = function () { conn.send({ t: "cmd", cmd: "clearActivity" }); };
+	updateEmpty();
+})();
+</script>
+</body>
+</html>

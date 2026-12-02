@@ -322,6 +322,27 @@
 		twitchTimer = setInterval(run, 60000);
 	}
 
+
+	/* Groups SSN-shaped events into the categories shown in the activity dock. */
+	var ACTIVITY = {
+		donation: { label: "Doações", icon: "\uD83D\uDCB0", color: "#ffc83c", verb: "enviou uma doação" },
+		sub: { label: "Inscrições e membros", icon: "\u2B50", color: "#3ddc84", verb: "se inscreveu" },
+		follow: { label: "Seguidores", icon: "\u2795", color: "#5b8cff", verb: "começou a seguir" },
+		raid: { label: "Raids e hosts", icon: "\uD83D\uDE80", color: "#ff7ab6", verb: "trouxe uma raid" },
+		other: { label: "Outros (curtidas, compartilhamentos…)", icon: "\u2728", color: "#b38cff", verb: "" }
+	};
+	function activityKind(env) {
+		var m = (env && env.m) || {};
+		var ev = String(m.event || "").toLowerCase();
+		if (ev === "viewer_update") return null;
+		if (!ev && !m.hasDonation && !m.membership) return null;
+		if (/raid|host/.test(ev)) return "raid";
+		if (/follow/.test(ev)) return "follow";
+		if (m.hasDonation || /donat|tip|bits|cheer|superchat|super_chat|supersticker|stars|coins|kicks|gift(?!edsub|ed_sub|sub)/.test(ev) && !/sub|member/.test(ev)) return "donation";
+		if (m.membership || /sub|member|sponsor/.test(ev)) return "sub";
+		return "other";
+	}
+
 	/* A−/A+ font size remembered per page. */
 	function fontSizer(storageKey, min, max, initial, apply) {
 		var size = initial;
@@ -346,6 +367,8 @@
 		platformIcon: platformIcon,
 		formatCount: formatCount,
 		trackTwitchViewers: trackTwitchViewers,
-		fontSizer: fontSizer
+		fontSizer: fontSizer,
+		ACTIVITY: ACTIVITY,
+		activityKind: activityKind
 	};
 })(window);

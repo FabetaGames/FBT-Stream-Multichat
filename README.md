@@ -40,14 +40,18 @@ O canal do YouTube pode ser informado pelo `@canal`: quando a live começa, o pl
 4. O dock **Plataformas (espectadores)** mostra o ícone de cada plataforma, o estado e quantas pessoas estão
    assistindo, mais o total. Para plataformas que pedem login (Facebook, Instagram, X…), clique em
    **Páginas e login** (ou na plataforma) e entre na sua conta uma vez. O login fica salvo.
-5. Na cena, adicione a fonte **FBT Stream Multichat (overlay)**. Nas propriedades dela você escolhe:
-   *com fundo (balões)*, *sem fundo (texto com contorno)* ou *compacto*, tamanho da fonte, quantidade de mensagens,
+5. O dock **Atividades** mostra só os eventos, o mais novo no topo: doações (bits, Super Chat, Kicks, presentes),
+   inscrições e membros, seguidores, raids e hosts, e outros (curtidas, compartilhamentos). No menu ☰ dá para
+   escolher quais tipos aparecem, mudar o tamanho da letra e limpar a lista (sem apagar o chat).
+6. Na cena, adicione a fonte **FBT Stream Multichat (overlay)**. Nas propriedades dela você escolhe:
+   o conteúdo (*chat e atividades*, *só o chat* ou *só atividades*), *com fundo (balões)*, *sem fundo (texto com contorno)* ou *compacto*, tamanho da fonte, quantidade de mensagens,
    sumir depois de X segundos, avatares, emblemas, eventos (subs, presentes) e direção.
 
 O overlay também funciona numa Fonte de Navegador comum ou em outro programa:
 `http://127.0.0.1:8765/overlay.html?style=clean` — opções: `style=bubble|clean|compact`, `font=20`, `max=30`,
 `fade=0`, `lines=6`, `avatars=0/1`, `icons=0/1`, `badges=0/1`, `events=0/1`, `align=top|bottom`,
-`platforms=twitch,youtube` (filtra por plataforma).
+`only=chat|activity`, `platforms=twitch,youtube` (filtra por plataforma). O feed de atividades também funciona
+como fonte de navegador: `http://127.0.0.1:8765/activity.html?transparent=1` (opções: `kinds=donation,sub,follow,raid,other`, `font=18`).
 
 ### Leitor personalizado
 

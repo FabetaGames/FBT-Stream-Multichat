@@ -21,11 +21,12 @@ namespace uc {
  *   {"t":"chat","id":N,"ts":ms,"sourceId":"..","platform":"..","label":"..","m":{...}}
  *   {"t":"delete","sourceId":"..","platform":"..","d":{...}}
  *   {"t":"history","items":[<chat>...]}
+ *   {"t":"activity","items":[<chat>...]}  recent events only (subs, donations, follows, raids...)
  *   {"t":"sources","items":[{"id","platform","label","state","native","viewers"}...]}
  *   {"t":"clear"}
  * viewer -> server:
  *   {"t":"hello"}                          request history + sources
- *   {"t":"cmd","cmd":"clear"|"openConnections"|"reload"|"settings","sourceId"?}
+ *   {"t":"cmd","cmd":"clear"|"clearActivity"|"openConnections"|"reload"|"settings","sourceId"?}
  *   {"t":"viewers","sourceId":"..","n":N}  viewer count for native sources (Twitch)
  *
  * "m" follows the Social Stream Ninja message shape (chatname, chatmessage,
@@ -72,6 +73,8 @@ public:
 	void handle_viewer_close(LocalServer::ClientId id);
 
 	static int64_t now_ms();
+	/* True for SSN-shaped messages that are events: subs, donations, follows, raids... */
+	static bool is_activity(const std::string &message_json);
 
 private:
 	std::string sources_json_locked() const;
@@ -81,6 +84,7 @@ private:
 	LocalServer &server_;
 	mutable std::mutex mutex_;
 	std::deque<std::string> history_;
+	std::deque<std::string> activity_; /* events kept apart so chat traffic does not push them out */
 	size_t history_size_ = 150;
 	uint64_t next_id_ = 1;
 	std::map<std::string, SourceInfo> sources_;

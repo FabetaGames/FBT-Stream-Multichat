@@ -23,7 +23,6 @@
 namespace uc {
 
 namespace {
-constexpr const char *kChatDockId = "unified_chat_dock";
 constexpr const char *kConnectionsDockId = "unified_chat_connections";
 
 QString T(const char *key)
@@ -79,16 +78,8 @@ void Controller::createDocks()
 		return;
 	docksAdded_ = true;
 
-	auto *chat = new QWidget();
-	chat->setObjectName("UnifiedChatDock");
-	auto *chatLayout = new QVBoxLayout(chat);
-	chatLayout->setContentsMargins(0, 0, 0, 0);
-	chatMessage_ = new QLabel(T("Dock.Starting"), chat);
-	chatMessage_->setAlignment(Qt::AlignCenter);
-	chatMessage_->setWordWrap(true);
-	chatLayout->addWidget(chatMessage_, 1);
-	chatDock_ = chat;
-	obs_frontend_add_dock_by_id(kChatDockId, obs_module_text("Dock.ChatTitle"), chat);
+	createWebDock(chatDock_);
+	createWebDock(activityDock_);
 
 	/* The connections dock gets its content once obs-browser is ready (start()). */
 	auto *holder = new QWidget();
@@ -141,7 +132,7 @@ void Controller::start()
 	/* First run: make the chat dock visible so people find it. */
 	char *flag = obs_module_config_path("first_run_done");
 	if (flag && !os_file_exists(flag)) {
-		if (QDockWidget *d = dockOf(chatDock_)) {
+		if (QDockWidget *d = dockOf(chatDock_.holder)) {
 			d->setVisible(true);
 			d->raise();
 		}
@@ -166,11 +157,8 @@ void Controller::shutdown()
 	/* Browsers must be closed before obs-browser shuts CEF down. */
 	if (connections_)
 		connections_->closeAll();
-	if (chatView_) {
-		chatView_->closeBrowser();
-		chatView_ = nullptr;
-	}
-	obs_frontend_remove_dock(kChatDockId);
+	closeWebDock(chatDock_);
+	closeWebDock(activityDock_);
 	obs_frontend_remove_dock(kConnectionsDockId);
 	delete cookies_;
 	cookies_ = nullptr;
@@ -221,33 +209,61 @@ std::string Controller::buildCollectorScript(const SourceConfig &c, const std::s
 	return script;
 }
 
-void Controller::loadChatView()
+void Controller::createWebDock(WebDock &d)
 {
-	if (!chatDock_)
+	auto *w = new QWidget();
+	auto *layout = new QVBoxLayout(w);
+	layout->setContentsMargins(0, 0, 0, 0);
+	d.message = new QLabel(T("Dock.Starting"), w);
+	d.message->setAlignment(Qt::AlignCenter);
+	d.message->setWordWrap(true);
+	layout->addWidget(d.message, 1);
+	d.holder = w;
+	obs_frontend_add_dock_by_id(d.id, obs_module_text(d.title_key), w);
+}
+
+void Controller::loadWebDock(WebDock &d)
+{
+	if (!d.holder)
 		return;
-	std::string url = "http://127.0.0.1:" + std::to_string(settings_.port) + "/dock.html";
+	std::string url = "http://127.0.0.1:" + std::to_string(settings_.port) + "/" + d.page;
 	if (!server_.running()) {
-		chatMessage_->setText(T("Dock.ServerFailed").arg(settings_.port));
-		chatMessage_->show();
-		if (chatView_)
-			chatView_->hide();
+		d.message->setText(T("Dock.ServerFailed").arg(settings_.port));
+		d.message->show();
+		if (d.view)
+			d.view->hide();
 		return;
 	}
 	if (!cef_) {
-		chatMessage_->setText(T("Dock.NoBrowser").arg(QString::fromStdString(url)));
-		chatMessage_->setTextInteractionFlags(Qt::TextSelectableByMouse);
-		chatMessage_->show();
+		d.message->setText(T("Dock.NoBrowser").arg(QString::fromStdString(url)));
+		d.message->setTextInteractionFlags(Qt::TextSelectableByMouse);
+		d.message->show();
 		return;
 	}
-	chatMessage_->hide();
-	if (!chatView_) {
-		chatView_ = cef_->create_widget(chatDock_, url, cookies_);
-		chatDock_->layout()->addWidget(chatView_);
-	} else if (url != chatUrl_) {
-		chatView_->setURL(url);
+	d.message->hide();
+	if (!d.view) {
+		d.view = cef_->create_widget(d.holder, url, cookies_);
+		d.holder->layout()->addWidget(d.view);
+	} else if (url != d.url) {
+		d.view->setURL(url);
 	}
-	chatView_->show();
-	chatUrl_ = url;
+	d.view->show();
+	d.url = url;
+}
+
+void Controller::closeWebDock(WebDock &d)
+{
+	if (d.view) {
+		d.view->closeBrowser();
+		d.view = nullptr;
+	}
+	obs_frontend_remove_dock(d.id);
+}
+
+void Controller::loadChatView()
+{
+	loadWebDock(chatDock_);
+	loadWebDock(activityDock_);
 }
 
 void Controller::applyCore(const PluginSettings &next, bool initial)

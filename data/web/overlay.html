@@ -74,7 +74,8 @@
 		align: P.str("align", "bottom"),
 		anim: P.bool("anim", true),
 		sources: (P.str("sources", "") || "").split(",").filter(Boolean),
-		platforms: (P.str("platforms", "") || "").split(",").filter(Boolean)
+		platforms: (P.str("platforms", "") || "").split(",").filter(Boolean),
+		only: P.str("only", "all")
 	};
 	document.documentElement.style.setProperty("--font", Math.max(8, Math.min(96, P.num("font", 20))) + "px");
 	document.documentElement.style.setProperty("--lines", Math.max(1, Math.min(40, P.num("lines", 6))));
@@ -86,6 +87,9 @@
 	function wanted(env) {
 		if (opts.sources.length && opts.sources.indexOf(env.sourceId) === -1) return false;
 		if (opts.platforms.length && opts.platforms.indexOf(env.platform) === -1) return false;
+		var isActivity = !!UC.activityKind(env);
+		if (opts.only === "chat" && isActivity) return false;
+		if (opts.only === "activity" && !isActivity) return false;
 		return UC.displayable(env, opts.events);
 	}
 

@@ -193,6 +193,40 @@ kickSocket.send(JSON.stringify({ event: 'App\\Events\\MessageDeletedEvent', chan
 await wait(800);
 check(await dock.locator('.msg[data-source="ki1"][data-id="k-1"]').count() === 0, 'Kick: mensagem apagada pela moderação some');
 
+// ---- dock de Atividades
+const act = await ctx.newPage();
+act.on('pageerror', e => errors.push('activity: ' + e.message));
+await act.setViewportSize({ width: 380, height: 520 });
+await act.goto(BASE + '/activity.html');
+await wait(1000);
+const actNames = await act.locator('.act .name').allTextContents();
+console.log('atividades:', actNames.join(' | '));
+check(actNames.includes('Fã') && actNames.includes('NovoSub'), 'atividades mostra bits da Twitch e inscrição da Kick');
+check(!actNames.includes('Gaules') && !actNames.includes('KickFan'), 'atividades não mostra mensagens comuns');
+check(await act.locator('.act[data-kind="donation"]').count() === 1 && await act.locator('.act[data-kind="sub"]').count() === 1, 'atividades classificadas (doação / inscrição)');
+check(!(await act.locator('#kinds').isVisible()), 'menu das atividades começa escondido');
+kickSocket.send(JSON.stringify({ event: 'App\\Events\\StreamHostEvent', channel: 'chatrooms.123.v2', data: JSON.stringify({ chatroom_id: 123, host_username: 'Raider', number_viewers: 250 }) }));
+kickSocket.send(JSON.stringify({ event: 'App\\Events\\KicksGifted', channel: 'chatrooms.123.v2', data: JSON.stringify({ sender: { username: 'Generoso' }, gift: { amount: 100 }, message: 'valeu!' }) }));
+kickSocket.send(kmsg('k-9', 'Comum', 'mensagem normal'));
+await wait(1200);
+check((await act.locator('.act .name').first().textContent()) === 'Generoso', 'atividade nova aparece no topo');
+check(await act.locator('.act[data-kind="raid"]').count() === 1 && await act.locator('.act[data-kind="donation"]').count() === 2, 'raid e Kicks entram nas categorias certas');
+await act.screenshot({ path: 'build/activity.png' });
+await act.click('#menu-btn');
+await act.locator('.kind-toggle', { hasText: 'Doações' }).click();
+check(await act.locator('.act[data-kind="donation"]:visible').count() === 0, 'filtro esconde doações');
+await act.locator('.kind-toggle', { hasText: 'Doações' }).click();
+const ovAct = await ctx.newPage();
+await ovAct.goto(BASE + '/overlay.html?only=activity&max=20');
+await wait(800);
+kickSocket.send(kmsg('k-10', 'SoChat', 'oi'));
+kickSocket.send(JSON.stringify({ event: 'App\\Events\\SubscriptionEvent', channel: 'chatrooms.123.v2', data: JSON.stringify({ chatroom_id: 123, username: 'OutroSub', months: 1 }) }));
+await wait(1000);
+const ovNames = await ovAct.locator('.msg .name').allTextContents();
+check(ovNames.includes('OutroSub') && !ovNames.includes('SoChat'), 'overlay "só atividades" filtra o chat (' + ovNames.join(',') + ')');
+await act.click('#btn-clear'); await wait(400);
+check(await act.locator('.act').count() === 0 && await dock.locator('.msg[data-source="ki1"]').count() > 0, 'limpar atividades não apaga o chat');
+
 // ---- espectadores: Kick (API) + Twitch (GQL) na página de resumo
 await ctx.route('https://gql.twitch.tv/**', r => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ data: { user: { stream: { viewersCount: 15000 } } } }) }));
 await ctx.route('https://www.google.com/s2/favicons**', r => r.abort());
