@@ -1,0 +1,5 @@
+#pragma once
+#define Q_OBJECT
+#define slots
+#define signals public
+class QObject { public: explicit QObject(QObject * = nullptr) {} virtual ~QObject() {} };

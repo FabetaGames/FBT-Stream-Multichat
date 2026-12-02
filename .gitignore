@@ -7,6 +7,9 @@
 !/cmake
 !/data
 !/src
+!/installer
+!/tests
+!/docs
 !.clang-format
 !.gersemirc
 !.gitignore

@@ -1,0 +1,3 @@
+#pragma once
+#include <string>
+class QString { std::string s; public: QString(const std::string &v = {}) : s(v) {} std::string toStdString() const { return s; } };
