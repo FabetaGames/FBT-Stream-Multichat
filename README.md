@@ -88,8 +88,13 @@ O projeto usa o [template oficial de plugins do OBS](https://github.com/obsproje
 Ao enviar para um repositório no GitHub, a aba **Actions** compila para Windows, macOS e Ubuntu
 automaticamente e deixa os pacotes em *Artifacts*. Criando uma tag `0.1.0`, ele também gera uma *Release*.
 
-- **Windows:** extraia o zip em `C:\ProgramData\obs-studio\plugins\` (fica `fbt-stream-multichat\bin\64bit\…` e
-  `fbt-stream-multichat\data\…`).
+- **Windows (recomendado): instalador.** Baixe o `fbt-stream-multichat-…-windows-x64-installer.exe`, feche o OBS e
+  execute. Ele detecta o OBS instalado sozinho; para o **OBS portátil**, clique em *Procurar* e escolha a pasta dele.
+  Como o instalador não tem assinatura digital, o Windows pode mostrar "O Windows protegeu o computador": clique em
+  *Mais informações → Executar assim mesmo*. Para desinstalar: Configurações do Windows → Aplicativos.
+- **Windows (manual):** copie `bin\64bit\fbt-stream-multichat.dll` para `<pasta do OBS>\obs-plugins\64bit\` e o
+  conteúdo de `data` para `<pasta do OBS>\data\obs-plugins\fbt-stream-multichat\` (vale para o OBS instalado e o
+  portátil).
 - **macOS:** instale o `.pkg` gerado.
 - **Ubuntu:** instale o `.deb` gerado.
 

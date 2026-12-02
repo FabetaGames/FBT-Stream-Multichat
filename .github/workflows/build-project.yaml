@@ -290,6 +290,29 @@ jobs:
           config: ${{ needs.check-event.outputs.config }}
           package: ${{ fromJSON(needs.check-event.outputs.package) }}
 
+      - name: Build Installer 💿
+        run: |
+          # Build Installer 💿
+          $BuildSpec = Get-Content -Path buildspec.json -Raw | ConvertFrom-Json
+          $Name = $BuildSpec.name
+          $Version = $BuildSpec.version
+          $Config = '${{ needs.check-event.outputs.config }}'
+          $Src = (Resolve-Path "release/${Config}/${Name}").Path
+          $Out = "${{ github.workspace }}/release/${Name}-${Version}-windows-x64-installer.exe"
+
+          $Makensis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if ( -not ( Test-Path $Makensis ) ) {
+            $Found = Get-Command makensis -ErrorAction SilentlyContinue
+            if ( $Found ) { $Makensis = $Found.Source } else {
+              choco install nsis -y --no-progress
+              $Makensis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+            }
+          }
+
+          & $Makensis /V3 "/DVERSION=${Version}" "/DVI_VERSION=${Version}.0" "/DSRC=${Src}" "/DOUTFILE=${Out}" installer/windows/installer.nsi
+          if ( $LASTEXITCODE -ne 0 ) { throw "makensis failed with exit code ${LASTEXITCODE}" }
+          Get-Item $Out | Format-List Name, Length
+
       - name: Upload Artifacts 📡
         uses: actions/upload-artifact@v4
         with:
