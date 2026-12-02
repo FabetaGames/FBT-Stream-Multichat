@@ -203,14 +203,15 @@ check(await kRows.first().locator('.badge-moderator').count() === 1, 'Kick: embl
 kickSocket.send(JSON.stringify({ event: 'App\\Events\\MessageDeletedEvent', channel: 'chatrooms.123.v2', data: JSON.stringify({ id: 'x', message: { id: 'k-1' } }) }));
 await wait(800);
 check(await dock.locator('.msg[data-source="ki1"][data-id="k-1"]').count() === 0, 'Kick: mensagem apagada pela moderação some');
-// Kick derruba a conexão; o ping do plugin (executeJavaScript) tem que reconectar sem esperar timers da página
+check(await kickPage.evaluate(() => window.__OCU_TICKER instanceof Worker && !window.__OCU_TICKER_FALLBACK), 'relógio em Web Worker ativo na página (mantém a página acordada sem o plugin)');
+// Kick derruba a conexão; o próximo tique do relógio (simulado aqui) tem que reconectar
 const subsBefore = kickSubs.length;
 const oldSocket = kickSocket;
 await oldSocket.close({ code: 4200, reason: 'idle' });
 await wait(300);
 await kickPage.evaluate(() => window.__OCU_PING());
 await wait(700);
-check(kickSubs.length > subsBefore && kickSocket !== oldSocket, 'Kick: reconecta pelo ping do plugin após a conexão cair');
+check(kickSubs.length > subsBefore && kickSocket !== oldSocket, 'Kick: reconecta no tique do relógio após a conexão cair');
 kickSocket.send(kmsg('k-3', 'DepoisDaQueda', 'voltei'));
 await wait(800);
 check(await dock.locator('.msg[data-source="ki1"] .name', { hasText: 'DepoisDaQueda' }).count() === 1, 'Kick: mensagens voltam depois da reconexão');

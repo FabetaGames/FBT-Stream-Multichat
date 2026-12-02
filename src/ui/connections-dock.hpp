@@ -54,8 +54,6 @@ public:
 	void focusSource(const std::string &source_id);
 	void reloadSource(const std::string &source_id);
 	void closeAll();
-	/* Asks every page to report that it is alive (page timers are throttled while hidden). */
-	void pingAll();
 
 	/* Shows each tab once so every browser gets created (obs-browser creates lazily on show). */
 	void primeCollectors(std::function<void()> done = nullptr);

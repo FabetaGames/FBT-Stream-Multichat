@@ -69,11 +69,7 @@ Controller::Controller()
 	});
 
 	staleTimer_.setInterval(15000);
-	connect(&staleTimer_, &QTimer::timeout, this, [this]() {
-		if (connections_)
-			connections_->pingAll();
-		hub_.expire_stale(ChatHub::now_ms(), 150000);
-	});
+	connect(&staleTimer_, &QTimer::timeout, this, [this]() { hub_.expire_stale(ChatHub::now_ms(), 150000); });
 }
 
 void Controller::createDocks()

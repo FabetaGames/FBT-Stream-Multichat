@@ -235,13 +235,6 @@ void ConnectionsDock::reloadSource(const std::string &source_id)
 		it->second.view->reloadPage();
 }
 
-void ConnectionsDock::pingAll()
-{
-	for (auto &kv : entries_)
-		if (kv.second.view && kv.second.primed)
-			kv.second.view->executeJavaScript("window.__OCU_PING && window.__OCU_PING();");
-}
-
 bool ConnectionsDock::hasUnprimed() const
 {
 	for (const auto &kv : entries_)

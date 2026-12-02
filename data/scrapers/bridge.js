@@ -43,6 +43,32 @@
 	}
 	window.__OCU_POST = post;
 
+	/*
+	 * Keep-alive clock. Hidden pages get their timers throttled almost to a
+	 * stop, but timers inside a Web Worker are not, and the worker's messages
+	 * still wake the page. Each tick calls __OCU_PING (status + reader upkeep).
+	 * Falls back to a normal timer where the site's CSP forbids blob workers.
+	 */
+	(function startTicker() {
+		var fire = function () {
+			try { if (window.__OCU_PING) window.__OCU_PING(); } catch (e) {}
+		};
+		var fallback = function () {
+			if (window.__OCU_TICKER_FALLBACK) return;
+			window.__OCU_TICKER_FALLBACK = setInterval(fire, 15000);
+		};
+		try {
+			var src = "setInterval(function(){postMessage(1)},15000);";
+			var url = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
+			var worker = new Worker(url);
+			worker.onmessage = fire;
+			worker.onerror = fallback;
+			window.__OCU_TICKER = worker;
+		} catch (e) {
+			fallback();
+		}
+	})();
+
 	/* ---------- YouTube: channel /live page -> popout chat ---------- */
 
 	if (/(^|\.)youtube\.com$/.test(location.hostname)) {
@@ -187,10 +213,7 @@
 
 	/* ---------- status heartbeat ---------- */
 
-	/*
-	 * Timers in hidden pages are throttled hard, so the plugin also calls
-	 * __OCU_PING from outside every few seconds; either one keeps the source alive.
-	 */
+	/* Called by the keep-alive clock above. */
 	window.__OCU_TICKS = window.__OCU_TICKS || [];
 	window.__OCU_PING = function () {
 		post({ t: "status", s: "ready" });
@@ -200,5 +223,4 @@
 		}
 	};
 	post({ t: "status", s: "ready", url: location.href });
-	setInterval(window.__OCU_PING, 20000);
 })();

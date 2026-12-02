@@ -239,7 +239,7 @@
 
 	/*
 	 * Upkeep. Hidden pages get their timers throttled almost to a stop, so this
-	 * runs from both a page timer and the plugin's periodic __OCU_PING call.
+	 * runs from both a page timer and the bridge's worker-driven __OCU_PING.
 	 * Pusher drops clients that stay silent, so ping when idle and reconnect
 	 * whenever the socket is gone.
 	 */
