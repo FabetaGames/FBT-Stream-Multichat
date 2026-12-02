@@ -171,12 +171,27 @@ check((await cuRow.locator('.name').textContent()) === 'Visitante' && (await cuR
 check(await cuRow.locator('img.avatar').count() === 1 && await cuRow.locator('.content a').count() === 0, 'personalizado: avatar ok e link removido');
 
 // ---- YouTube: página de vídeo redireciona para o chat popout
-await ctx.route('https://www.youtube.com/**', r => r.fulfill({ contentType: 'text/html', body: '<html><head><title>YT</title></head><body>yt</body></html>' }));
+await ctx.route('https://www.youtube.com/**', r => {
+  const u = r.request().url();
+  if (u.includes('/@Fabetatestes-c3n/live')) return r.fulfill({ contentType: 'text/html', body: '<html><head><title>Live</title><link rel="canonical" href="https://www.youtube.com/watch?v=Ab3_dE-fGhI"></head><body>live</body></html>' });
+  if (u.includes('/@semlive/live')) return r.fulfill({ contentType: 'text/html', body: '<html><head><title>Canal</title><link rel="canonical" href="https://www.youtube.com/channel/UCxyz"></head><body>canal</body></html>' });
+  return r.fulfill({ contentType: 'text/html', body: '<html><head><title>YT</title></head><body>yt</body></html>' });
+});
 const yt = await ctx.newPage();
 await yt.goto('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
 await yt.evaluate(collectorScript('yt1', 'youtube', [], 'https://www.youtube.com/@x/live'));
 await yt.waitForURL(/live_chat/, { timeout: 5000 }).catch(() => {});
 check(yt.url() === 'https://www.youtube.com/live_chat?is_popout=1&v=dQw4w9WgXcQ', 'YouTube: vídeo ao vivo redireciona para o chat popout');
+const ytc = await ctx.newPage();
+await ytc.goto('https://www.youtube.com/@Fabetatestes-c3n/live');
+await ytc.evaluate(collectorScript('yt1', 'youtube', [], 'https://www.youtube.com/@Fabetatestes-c3n/live'));
+await ytc.waitForURL(/live_chat/, { timeout: 5000 }).catch(() => {});
+check(ytc.url() === 'https://www.youtube.com/live_chat?is_popout=1&v=Ab3_dE-fGhI', 'YouTube: @canal/live ao vivo (endereço não muda) -> acha o vídeo e abre o chat');
+const ytn = await ctx.newPage();
+await ytn.goto('https://www.youtube.com/@semlive/live');
+await ytn.evaluate(collectorScript('yt1', 'youtube', [], 'https://www.youtube.com/@semlive/live'));
+await wait(800);
+check(ytn.url() === 'https://www.youtube.com/@semlive/live', 'YouTube: canal sem live fica aguardando (não abre live errada)');
 
 // ---- Kick via Pusher (simulado)
 const kickSubs = [];

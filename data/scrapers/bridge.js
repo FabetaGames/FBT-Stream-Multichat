@@ -71,21 +71,49 @@
 
 	/* ---------- YouTube: channel /live page -> popout chat ---------- */
 
-	if (/(^|\.)youtube\.com$/.test(location.hostname)) {
-		if (location.pathname === "/watch") {
-			var v = new URLSearchParams(location.search).get("v");
-			if (v) {
-				location.replace("https://www.youtube.com/live_chat?is_popout=1&v=" + encodeURIComponent(v));
-				return;
-			}
+	/*
+	 * "youtube.com/@canal/live" shows the current stream WITHOUT changing the
+	 * address to /watch, so the video id is read from the page itself.
+	 */
+	function youtubeLiveId() {
+		var id = "";
+		if (location.pathname === "/watch") id = new URLSearchParams(location.search).get("v") || "";
+		var pick = function (url) {
+			var m = String(url || "").match(/[?&]v=([\w-]{11})/);
+			return m ? m[1] : "";
+		};
+		if (!id) {
+			var canonical = document.querySelector('link[rel="canonical"]');
+			id = pick(canonical && canonical.href);
 		}
-		if (location.pathname !== "/live_chat") {
-			/* Channel is not live right now: check again in a minute. */
-			window.__OCU_PING = function () { post({ t: "status", s: "waiting" }); };
-			post({ t: "status", s: "waiting", url: location.href });
-			setTimeout(function () { location.reload(); }, 60000);
+		if (!id) {
+			var og = document.querySelector('meta[property="og:url"]');
+			id = pick(og && og.content);
+		}
+		if (!id) {
+			try {
+				var details = window.ytInitialPlayerResponse && window.ytInitialPlayerResponse.videoDetails;
+				if (details && details.videoId && (details.isLive || details.isLiveContent || details.isUpcoming)) id = details.videoId;
+			} catch (e) {}
+		}
+		return /^[\w-]{11}$/.test(id) ? id : "";
+	}
+
+	if (/(^|\.)youtube\.com$/.test(location.hostname) && location.pathname !== "/live_chat") {
+		var liveId = youtubeLiveId();
+		if (liveId) {
+			location.replace("https://www.youtube.com/live_chat?is_popout=1&v=" + encodeURIComponent(liveId));
 			return;
 		}
+		/* Channel is not live right now: check again in a minute. */
+		var waitingSince = Date.now();
+		window.__OCU_PING = function () {
+			post({ t: "status", s: "waiting" });
+			if (Date.now() - waitingSince > 60000) location.reload();
+		};
+		post({ t: "status", s: "waiting", url: location.href });
+		setTimeout(function () { location.reload(); }, 60000);
+		return;
 	}
 
 	/* ---------- keep the page "visible" while its dock tab is hidden ---------- */

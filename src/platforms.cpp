@@ -9,7 +9,12 @@ const std::vector<PlatformInfo> &platforms()
 {
 	static const std::vector<PlatformInfo> list = {
 		{"twitch", "Twitch", true, false, "nome do canal (ex.: gaules)", {}},
-		{"youtube", "YouTube", false, false, "@canal, ID ou link da live", {"ssn/youtube.js"}},
+		{"youtube",
+		 "YouTube",
+		 false,
+		 false,
+		 "link do canal ou da live (ou o @ exato, ex.: @canal-abc)",
+		 {"ssn/youtube.js"}},
 		{"kick", "Kick", false, false, "nome do canal", {"kick-ws.js", "lazy:ssn/kick.js"}},
 		{"tiktok", "TikTok", false, false, "@usuario", {"ssn/inject/tiktok-gift.js", "ssn/tiktok.js"}},
 		{"facebook", "Facebook", false, true, "link do vídeo ao vivo", {"ssn/facebook.js"}},
