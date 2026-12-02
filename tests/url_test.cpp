@@ -28,6 +28,8 @@ int main()
 	t("kick", "gaules", "https://kick.com/popout/gaules/chat");
 	t("kick", "https://kick.com/gaules", "https://kick.com/popout/gaules/chat");
 	t("kick", "https://kick.com/popout/gaules/chat", "https://kick.com/popout/gaules/chat");
+	t("kick", "fabetagames#123456", "https://kick.com/popout/fabetagames/chat#room=123456");
+	t("kick", "https://kick.com/fabetagames#99", "https://kick.com/popout/fabetagames/chat#room=99");
 	t("tiktok", "@fulano", "https://www.tiktok.com/@fulano/live");
 	t("instagram", "fulano", "https://www.instagram.com/fulano/live/");
 	t("steam", "76561197960287930", "https://steamcommunity.com/broadcast/chatonly/76561197960287930");

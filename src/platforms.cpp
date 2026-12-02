@@ -10,7 +10,12 @@ const std::vector<PlatformInfo> &platforms()
 	static const std::vector<PlatformInfo> list = {
 		{"twitch", "Twitch", true, false, "nome do canal (ex.: gaules)", {}},
 		{"youtube", "YouTube", false, false, "@canal, ID ou link da live", {"ssn/youtube.js"}},
-		{"kick", "Kick", false, false, "nome do canal", {"kick-ws.js"}},
+		{"kick",
+		 "Kick",
+		 false,
+		 false,
+		 "nome do canal",
+		 {"kick-ws.js", "lazy:ssn/kick.js"}},
 		{"tiktok", "TikTok", false, false, "@usuario", {"ssn/inject/tiktok-gift.js", "ssn/tiktok.js"}},
 		{"facebook", "Facebook", false, true, "link do vídeo ao vivo", {"ssn/facebook.js"}},
 		{"instagram", "Instagram", false, true, "@usuario ou link da live", {"ssn/instagram.js"}},
@@ -131,8 +136,17 @@ std::string youtube_url(const std::string &in)
 	return "https://www.youtube.com/@" + slug(in) + "/live";
 }
 
-std::string kick_url(const std::string &in)
+std::string kick_url(const std::string &raw)
 {
+	/* "canal#123456" pins the chatroom id, for when Kick's API refuses to tell it. */
+	std::string in = raw, room;
+	size_t hash = raw.find('#');
+	if (hash != std::string::npos && hash > 0) {
+		in = raw.substr(0, hash);
+		for (char c : raw.substr(hash + 1))
+			if (c >= '0' && c <= '9')
+				room.push_back(c);
+	}
 	std::string channel = in;
 	if (is_url(in)) {
 		std::string path = path_after(in, "kick.com/");
@@ -140,7 +154,7 @@ std::string kick_url(const std::string &in)
 			path = path.substr(7);
 		channel = path.substr(0, path.find('/'));
 	}
-	return "https://kick.com/popout/" + slug(channel) + "/chat";
+	return "https://kick.com/popout/" + slug(channel) + "/chat" + (room.empty() ? "" : "#room=" + room);
 }
 
 } // namespace

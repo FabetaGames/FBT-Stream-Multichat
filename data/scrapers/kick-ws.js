@@ -171,7 +171,9 @@
 			var msg;
 			try { msg = JSON.parse(e.data); } catch (err) { return; }
 			if (msg.event === "pusher:connection_established") {
-				["chatrooms." + room + ".v2", "chatroom_" + room, "channel." + channel.id, "channel_" + channel.id].forEach(function (name) {
+				var names = ["chatrooms." + room + ".v2", "chatroom_" + room];
+				if (channel.id) names.push("channel." + channel.id, "channel_" + channel.id);
+				names.forEach(function (name) {
 					ws.send(JSON.stringify({ event: "pusher:subscribe", data: { auth: "", channel: name } }));
 				});
 				post({ t: "status", s: "ready" });
@@ -196,14 +198,54 @@
 		ws.onerror = function () {};
 	}
 
-	function fetchChannel() {
-		return fetch("/api/v2/channels/" + encodeURIComponent(slug), {
-			credentials: "include",
-			headers: { Accept: "application/json" }
-		}).then(function (r) {
-			if (!r.ok) throw new Error("HTTP " + r.status);
+	/*
+	 * Finding the chatroom id is the fragile part: Kick's API sits behind
+	 * Cloudflare and can refuse requests after a restart. So, in order:
+	 *   1. a room typed by the user ("canal#123456" -> #room=123456 in the URL)
+	 *   2. the room remembered from an earlier successful lookup
+	 *   3. Kick's API (v2, then v1)
+	 *   4. the chat page's own code
+	 * and, if nothing works for a while, the page reader as plan B.
+	 */
+	var cacheKey = "fbt-kick-room-" + slug.toLowerCase();
+	var manualRoom = Number((location.hash.match(/room=(\d+)/) || [])[1] || 0);
+	var startedAt = Date.now();
+	var FALLBACK_MS = (window.__OCU_CFG && window.__OCU_CFG.kickFallbackMs) || 40000;
+	var fallbackActive = false;
+
+	function getJson(url) {
+		return fetch(url, { credentials: "include", headers: { Accept: "application/json" } }).then(function (r) {
+			if (!r.ok) throw new Error("HTTP " + r.status + " em " + url);
 			return r.json();
 		});
+	}
+
+	function fetchChannel() {
+		var s = encodeURIComponent(slug);
+		return getJson("/api/v2/channels/" + s).catch(function () {
+			return getJson("/api/v1/channels/" + s);
+		});
+	}
+
+	function cachedRoom() {
+		try {
+			var v = JSON.parse(localStorage.getItem(cacheKey) || "null");
+			return v && v.room ? v : null;
+		} catch (e) {
+			return null;
+		}
+	}
+
+	function saveRoom(room, channelId) {
+		try { localStorage.setItem(cacheKey, JSON.stringify({ room: room, channelId: channelId || null })); } catch (e) {}
+	}
+
+	function roomFromPage() {
+		var html = document.documentElement.innerHTML;
+		var m = html.match(/\\?"chatroom\\?"\s*:\s*\{\s*\\?"id\\?"\s*:\s*(\d+)/) ||
+			html.match(/chatroom_id\\?"\s*:\s*(\d+)/) ||
+			html.match(/chatrooms\.(\d+)/);
+		return m ? Number(m[1]) : 0;
 	}
 
 	function reportViewers(ch) {
@@ -212,25 +254,56 @@
 		post({ t: "viewers", n: isFinite(n) ? n : 0, live: !!live });
 	}
 
+	function useRoom(room, channelId, source) {
+		if (channel || fallbackActive || !room) return;
+		console.info("[fbt-multichat] kick: sala " + room + " (" + source + ")");
+		channel = { id: channelId || null, chatroom: { id: room } };
+		connect();
+	}
+
+	/* Plan B: the page reader (Social Stream Ninja's kick.js), registered as a lazy script by the plugin. */
+	function startFallback() {
+		if (fallbackActive || channel) return;
+		var lazy = window.__OCU_LAZY || [];
+		if (!lazy.length) return;
+		fallbackActive = true;
+		console.warn("[fbt-multichat] kick: sem acesso ao feed; lendo o chat pela página");
+		lazy.forEach(function (fn) { try { fn(); } catch (e) {} });
+		post({ t: "status", s: "ready" });
+	}
+
 	var fetching = false;
 	var nextStart = 0;
 	var retry = 5000;
 	var lastViewers = 0;
 	function start() {
-		if (fetching || channel) return;
+		if (fetching || channel || fallbackActive) return;
+		if (manualRoom) return useRoom(manualRoom, null, "informada");
+		var cached = cachedRoom();
+		if (cached) useRoom(cached.room, cached.channelId, "memorizada");
 		fetching = true;
 		fetchChannel()
 			.then(function (ch) {
 				fetching = false;
-				channel = ch;
+				var room = ch && ch.chatroom && ch.chatroom.id;
+				if (!room) throw new Error("resposta sem chatroom");
+				saveRoom(room, ch.id);
 				lastViewers = Date.now();
 				reportViewers(ch);
-				connect();
+				if (channel && !channel.id) channel.id = ch.id;
+				useRoom(room, ch.id, "API");
 			})
 			.catch(function (err) {
 				fetching = false;
-				console.warn("[fbt-multichat] kick: canal indisponível (" + err.message + "), tentando de novo");
+				if (channel) return; /* already connected from the cached room */
+				var fromPage = roomFromPage();
+				if (fromPage) {
+					saveRoom(fromPage, null);
+					return useRoom(fromPage, null, "página");
+				}
+				console.warn("[fbt-multichat] kick: " + err.message);
 				post({ t: "status", s: "waiting" });
+				if (Date.now() - startedAt > FALLBACK_MS) return startFallback();
 				nextStart = Date.now() + retry;
 				setTimeout(start, retry);
 				retry = Math.min(retry * 2, 60000);
@@ -245,8 +318,10 @@
 	 */
 	function tick() {
 		var now = Date.now();
+		if (fallbackActive) return;
 		if (!channel) {
-			if (now >= nextStart) start();
+			if (now - startedAt > FALLBACK_MS) startFallback();
+			else if (now >= nextStart) start();
 			return;
 		}
 		if (!ws || ws.readyState === 3) {

@@ -12,10 +12,16 @@ let failures = 0;
 const check = (cond, msg) => { console.log((cond ? 'ok   ' : 'FAIL ') + msg); if (!cond) failures++; };
 
 // Same composition as Controller::buildCollectorScript
-function collectorScript(sourceId, platform, files, url, custom) {
-  const cfg = { sourceId, platform, url, custom: custom || { row: '', name: '', text: '', avatar: '' } };
+function collectorScript(sourceId, platform, files, url, custom, extra) {
+  const cfg = Object.assign({ sourceId, platform, url, custom: custom || { row: '', name: '', text: '', avatar: '' } }, extra || {});
   let s = 'window.__OCU_CFG=' + JSON.stringify(cfg) + ';\n' + fs.readFileSync(ROOT + '/scrapers/bridge.js', 'utf8');
-  for (const f of files) s += '\n;try{\n' + fs.readFileSync(ROOT + '/scrapers/' + f, 'utf8') + '\n}catch(e){console.error("[unified-chat] ' + f + '",e)}\n';
+  for (const entry of files) {
+    const lazy = entry.startsWith('lazy:');
+    const f = lazy ? entry.slice(5) : entry;
+    const body = fs.readFileSync(ROOT + '/scrapers/' + f, 'utf8');
+    if (lazy) s += '\n;(window.__OCU_LAZY=window.__OCU_LAZY||[]).push(function(){try{\n' + body + '\n}catch(e){}});\n';
+    else s += '\n;try{\n' + body + '\n}catch(e){console.error("[unified-chat] ' + f + '",e)}\n';
+  }
   return s;
 }
 // Records every title value, like QCefWidget::titleChanged does.
@@ -36,12 +42,12 @@ await ctx.route('https://gosh.com/**', route => route.fulfill({ contentType: 'te
   '<html><head><title>Gosh</title></head><body><div class="pc-chat-panel-main" style="height:300px;overflow:auto"><div data-index="0"><div class="chat-message-container"><span class="chat-message-author"><span aria-haspopup="dialog" style="color:rgb(255,120,0)">Velho</span></span><span class="chat-message-body">histórico</span></div></div></div></body></html>' }));
 
 const pumps = [];
-async function openCollector(sourceId, platform, files, url, custom) {
+async function openCollector(sourceId, platform, files, url, custom, extra) {
   const p = await ctx.newPage();
   p.on('pageerror', e => errors.push(sourceId + ': ' + e.message));
   await p.goto(url);
   await p.evaluate(TITLE_SPY);
-  await p.evaluate(collectorScript(sourceId, platform, files, url, custom)); // = OnLoadEnd ExecuteJavaScript
+  await p.evaluate(collectorScript(sourceId, platform, files, url, custom, extra)); // = OnLoadEnd ExecuteJavaScript
   pumps.push(setInterval(async () => {
     try {
       const titles = await p.evaluate(() => window.__titles.splice(0));
@@ -174,9 +180,13 @@ check(yt.url() === 'https://www.youtube.com/live_chat?is_popout=1&v=dQw4w9WgXcQ'
 
 // ---- Kick via Pusher (simulado)
 const kickSubs = [];
+let kcacheApiOk = true;
 let kickSocket = null;
 await ctx.route('https://kick.com/**', r => {
   const u = r.request().url();
+  if (/\/api\/v[12]\/channels\/(kpage|kfail|kman)/.test(u)) return r.fulfill({ status: 403, body: 'cloudflare' });
+  if (u.includes('/api/v2/channels/kcache')) return kcacheApiOk ? r.fulfill({ contentType: 'application/json', body: JSON.stringify({ id: 5, chatroom: { id: 888 }, livestream: null }) }) : r.fulfill({ status: 403, body: 'cf' });
+  if (u.includes('/popout/kpage/')) return r.fulfill({ contentType: 'text/html', body: '<html><head><title>Kick</title></head><body><script>self.__next_f=self.__next_f||[];self.__next_f.push([1,"{\\"chatroom\\":{\\"id\\":777,\\"slow_mode\\":false}}"])</script></body></html>' });
   if (u.includes('/api/v2/channels/canalkick')) return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ id: 999, slug: 'canalkick', chatroom: { id: 123 }, livestream: { is_live: true, viewer_count: 4321 } }) });
   return r.fulfill({ contentType: 'text/html', body: '<html><head><title>Kick</title></head><body>popout</body></html>' });
 });
@@ -290,6 +300,33 @@ check((await lateOverlay.locator('html').evaluate(h => getComputedStyle(h).getPr
 await panel.screenshot({ path: 'build/panel.png' });
 await panel.click('#font-reset'); await wait(300);
 check((await fontOf('#a')) === '18px' && (await fontOf('#b')) === '18px', 'voltar ao padrão restaura a fonte da URL');
+
+// ---- Kick: caminhos alternativos para achar a sala
+const kp = await openCollector('ki1', 'kick', ['kick-ws.js', 'lazy:ssn/kick.js'], 'https://kick.com/popout/kpage/chat');
+await wait(1500);
+check(kickSubs.includes('chatrooms.777.v2'), 'Kick: API bloqueada -> acha a sala no código da página');
+const km = await openCollector('ki1', 'kick', ['kick-ws.js', 'lazy:ssn/kick.js'], 'https://kick.com/popout/kman/chat#room=555');
+await wait(1200);
+check(kickSubs.includes('chatrooms.555.v2'), 'Kick: sala informada à mão (canal#555)');
+const kc = await openCollector('ki1', 'kick', ['kick-ws.js'], 'https://kick.com/popout/kcache/chat');
+await wait(1200);
+kcacheApiOk = false;
+const before888 = kickSubs.filter(x => x === 'chatrooms.888.v2').length;
+await kc.reload(); await kc.evaluate(TITLE_SPY);
+await kc.evaluate(collectorScript('ki1', 'kick', ['kick-ws.js'], 'https://kick.com/popout/kcache/chat'));
+await wait(1500);
+check(before888 === 1 && kickSubs.filter(x => x === 'chatrooms.888.v2').length === 2, 'Kick: depois de reiniciar com a API bloqueada, usa a sala memorizada');
+const kf = await ctx.newPage();
+kf.on('pageerror', e => errors.push('kfail: ' + e.message));
+await kf.goto('https://kick.com/popout/kfail/chat');
+await kf.evaluate(() => { window.__OCU_LAZY = [function () { window.__planB = true; }]; });
+await kf.evaluate(collectorScript('ki1', 'kick', ['kick-ws.js', 'lazy:ssn/kick.js'], 'https://kick.com/popout/kfail/chat', null, { kickFallbackMs: 1500 }));
+await wait(1000);
+await kf.evaluate(() => window.__OCU_PING && window.__OCU_PING());
+await wait(4000);
+await kf.evaluate(() => window.__OCU_PING && window.__OCU_PING());
+await wait(500);
+check(await kf.evaluate(() => window.__planB === true && window.__OCU_LAZY.length === 2), 'Kick: sem sala nenhuma -> ativa o plano B (leitor da página)');
 
 check(errors.length === 0, 'sem erros de JS nas páginas' + (errors.length ? ': ' + errors.join(' / ') : ''));
 pumps.forEach(clearInterval);

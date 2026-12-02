@@ -201,10 +201,18 @@ std::string Controller::buildCollectorScript(const SourceConfig &c, const std::s
 
 	std::string script = "window.__OCU_CFG=" + cfg + ";\n";
 	script += readDataFile("scrapers/bridge.js");
-	for (const auto &file : p->scripts) {
+	for (const auto &entry : p->scripts) {
+		/* "lazy:" scripts are only registered; a reader starts them as a fallback. */
+		bool lazy = entry.rfind("lazy:", 0) == 0;
+		std::string file = lazy ? entry.substr(5) : entry;
 		std::string body = readDataFile("scrapers/" + file);
 		if (body.empty())
 			continue;
+		if (lazy) {
+			script += "\n;(window.__OCU_LAZY=window.__OCU_LAZY||[]).push(function(){try{\n" + body +
+				  "\n}catch(e){console.error('[unified-chat] " + file + "',e)}});\n";
+			continue;
+		}
 		/* Each reader is isolated so one failing file does not stop the next. */
 		script += "\n;try{\n" + body + "\n}catch(e){console.error('[unified-chat] " + file + "',e)}\n";
 	}
