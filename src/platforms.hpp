@@ -20,4 +20,24 @@ const PlatformInfo *find_platform(const std::string &id);
 /* Page the collector opens for this platform + user input (channel, @handle, id or full URL). */
 std::string collector_url(const std::string &platform_id, const std::string &input);
 
+/* One content-script rule from Social Stream Ninja's manifest (data/scrapers/ssn/sites.json). */
+struct SiteRule {
+	std::vector<std::string> matches;
+	std::vector<std::string> exclude;
+	std::vector<std::string> scripts;
+};
+
+/* Reads data/scrapers/ssn/sites.txt ("m <pattern>", "x <pattern>", "j <script>", "--" between rules). */
+std::vector<SiteRule> parse_site_rules(const std::string &text);
+
+// Chrome extension match pattern, e.g. "*://*.example.com/chat/*", against a URL.
+bool url_matches_pattern(const std::string &url, const std::string &pattern);
+
+/*
+ * Readers for a pasted chat link ("Personalizado"): a platform from the menu
+ * when the link is one of theirs, else every matching SSN rule, else the
+ * generic reader (custom.js).
+ */
+std::vector<std::string> scripts_for_custom_url(const std::string &url, const std::vector<SiteRule> &rules);
+
 } // namespace uc

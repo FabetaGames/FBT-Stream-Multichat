@@ -381,6 +381,21 @@ await openCollector('yt1', 'youtube', ['youtube-api.js'], 'https://www.youtube.c
 await wait(2500);
 check(await panel.locator('.plat', { hasText: 'Canal YT' }).locator('.viewers').textContent() === '57', 'YouTube: se o primeiro caminho falha, lê os espectadores da página do vídeo');
 
+// ---- Personalizado sem seletores (detecção automática)
+await ctx.route('https://autodetect.test/**', r => r.fulfill({ contentType: 'text/html', body: '<html><body><header>site</header><div class="feed"><div class="item"><img class="avatar" src="https://autodetect.test/a.png"><span class="username">Velho</span><span class="message-text">antiga</span></div></div><div id="plain"></div></body></html>' }));
+const auto = await openCollector('cu1', 'custom', ['custom.js'], 'https://autodetect.test/chat', { row: '', name: '', text: '', avatar: '' });
+const addAuto = (n, t) => auto.evaluate(([n, t]) => { const d = document.createElement('div'); d.className = 'item'; d.innerHTML = '<img class="avatar" src="https://autodetect.test/a.png"><span class="username"></span><span class="message-text"></span>'; d.children[1].textContent = n; d.children[2].textContent = t; document.querySelector('.feed').appendChild(d); }, [n, t]);
+for (let i = 0; i < 3; i++) { await addAuto('Aquecendo' + i, 'msg ' + i); await wait(150); }
+await addAuto('Detectado', 'oi, cheguei pelo detector'); await wait(300);
+await addAuto('Outro', 'segunda mensagem'); await wait(800);
+await auto.evaluate(() => window.__OCU_PING && window.__OCU_PING());
+await wait(800);
+const autoNames = await dock.locator('.msg[data-source="cu1"] .name').allTextContents();
+console.log('auto:', autoNames.join(' | '));
+check(autoNames.includes('Detectado') && autoNames.includes('Outro'), 'personalizado sem seletores: acha a lista do chat e lê as mensagens novas');
+check(!autoNames.includes('Velho'), 'personalizado sem seletores: não reenvia o histórico');
+check((await dock.locator('.msg[data-source="cu1"] .content', { hasText: 'oi, cheguei pelo detector' }).count()) === 1, 'personalizado sem seletores: separa nome e texto');
+
 check(errors.length === 0, 'sem erros de JS nas páginas' + (errors.length ? ': ' + errors.join(' / ') : ''));
 pumps.forEach(clearInterval);
 await browser.close();

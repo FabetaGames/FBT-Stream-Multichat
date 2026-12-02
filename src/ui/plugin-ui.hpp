@@ -3,6 +3,7 @@
 #include "core/chat-hub.hpp"
 #include "core/local-server.hpp"
 #include "core/twitch-irc.hpp"
+#include "platforms.hpp"
 #include "settings.hpp"
 
 #include <QObject>
@@ -47,6 +48,7 @@ private:
 	void showConnections(const std::string &source_id);
 	std::string readDataFile(const std::string &relative);
 	std::string buildCollectorScript(const SourceConfig &c, const std::string &url);
+	const std::vector<SiteRule> &siteRules();
 	/* A dock that only shows one page of the local server (chat, activity). */
 	struct WebDock {
 		const char *id;
@@ -68,6 +70,8 @@ private:
 	std::vector<std::unique_ptr<TwitchIrc>> twitch_;
 	std::map<std::string, std::string> file_cache_;
 	std::vector<SourceConfig> collectorSources_;
+	std::vector<SiteRule> siteRules_;
+	bool siteRulesLoaded_ = false;
 	bool coreStarted_ = false;
 
 	QCef *cef_ = nullptr;

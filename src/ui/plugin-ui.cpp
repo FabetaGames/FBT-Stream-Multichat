@@ -188,6 +188,16 @@ std::string Controller::readDataFile(const std::string &relative)
 	return content;
 }
 
+const std::vector<SiteRule> &Controller::siteRules()
+{
+	if (siteRulesLoaded_)
+		return siteRules_;
+	siteRulesLoaded_ = true;
+	siteRules_ = parse_site_rules(readDataFile("scrapers/ssn/sites.txt"));
+	uc::log(LogLevel::Info, "loaded %zu site rules", siteRules_.size());
+	return siteRules_;
+}
+
 std::string Controller::buildCollectorScript(const SourceConfig &c, const std::string &url)
 {
 	const PlatformInfo *p = find_platform(c.platform);
@@ -201,7 +211,10 @@ std::string Controller::buildCollectorScript(const SourceConfig &c, const std::s
 
 	std::string script = "window.__OCU_CFG=" + cfg + ";\n";
 	script += readDataFile("scrapers/bridge.js");
-	for (const auto &entry : p->scripts) {
+	/* A pasted link ("Personalizado") picks its reader from the link itself. */
+	std::vector<std::string> scripts = c.platform == "custom" ? scripts_for_custom_url(url, siteRules())
+								  : p->scripts;
+	for (const auto &entry : scripts) {
 		/* "lazy:" scripts are only registered; a reader starts them as a fallback. */
 		bool lazy = entry.rfind("lazy:", 0) == 0;
 		std::string file = lazy ? entry.substr(5) : entry;

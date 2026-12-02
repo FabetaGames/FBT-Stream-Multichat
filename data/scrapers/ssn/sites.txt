@@ -1,0 +1,744 @@
+# Regras de leitores do Social Stream Ninja (gerado do manifest.json).
+# m = endereço que ativa, x = endereço excluído, j = leitor; bloco termina com '--'
+m https://altstream.online/*
+m https://www.altstream.online/*
+j ssn/altstream.js
+--
+m https://altstream.online/*
+m https://www.altstream.online/*
+j ssn/altstream.js
+--
+m https://www.antislave.com/popout/*/chat*
+m https://antislave.com/popout/*/chat*
+j ssn/antislave.js
+--
+m https://razo.tv/watch/*
+m https://razo.tv/dashboard/chat-popout*
+m https://razo.tv/overlay/chat/*
+m https://razo.tv/obs/chat*
+j ssn/razo.js
+--
+m https://rplay.live/live/chat/box/*
+j ssn/rplay.js
+--
+m https://xpsync.com/*
+m https://www.xpsync.com/*
+j ssn/inject/xpsync-viewer.js
+--
+m https://xpsync.com/*
+m https://www.xpsync.com/*
+j ssn/xpsync.js
+--
+m https://portal.abs.xyz/stream/*
+j ssn/portal.js
+--
+m https://www.camsoda.com/*
+j ssn/camsoda.js
+--
+m https://www.camsoda.com/*
+j ssn/camsoda.js
+--
+m https://stripchat.com/*
+m https://www.stripchat.com/*
+m https://*.stripchat.com/*
+j ssn/stripchat.js
+--
+m https://stripchat.com/*
+m https://www.stripchat.com/*
+m https://*.stripchat.com/*
+j ssn/stripchat.js
+--
+m https://streamate.com/cam/*
+m https://www.streamate.com/cam/*
+j ssn/streamate.js
+--
+m https://streamate.com/cam/*
+m https://www.streamate.com/cam/*
+j ssn/streamate.js
+--
+m https://www.livejasmin.com/*/chat/*
+m https://livejasmin.com/*/chat/*
+j ssn/livejasmin.js
+--
+m https://www.livejasmin.com/*/chat/*
+m https://livejasmin.com/*/chat/*
+j ssn/livejasmin.js
+--
+m https://*.bongacams.com/*
+m https://bongacams.com/*
+j ssn/bongacams.js
+--
+m https://*.bongacams.com/*
+m https://bongacams.com/*
+j ssn/bongacams.js
+--
+m https://www.cam4.com/*
+m https://cam4.com/*
+j ssn/cam4.js
+--
+m https://www.cam4.com/*
+m https://cam4.com/*
+j ssn/cam4.js
+--
+m https://versus.cam/?testchat
+j ssn/generic.js
+--
+m https://zap.stream/*
+j ssn/zapstream.js
+--
+m https://api.gateway.meetme-live.com/web-live/*
+j ssn/inject/meetme-ws.js
+--
+m https://*.meetme.com/*
+m https://meetme.com/*
+m https://api.gateway.meetme-live.com/web-live/*
+j ssn/meetme.js
+--
+m https://www.bigo.tv/*
+j ssn/bigo.js
+--
+m https://lfg.tv/*
+j ssn/lfg.js
+--
+m https://chaturbate.com/*
+j ssn/chaturbate.js
+--
+m https://fansly.com/chatroom/*
+j ssn/fansly.js
+--
+m https://studio.kwai.com/*
+j ssn/kwai.js
+--
+m https://cherry.tv/*
+j ssn/cherrytv.js
+--
+m https://blaze.stream/*
+j ssn/blaze.js
+--
+m https://velora.tv/*
+j ssn/velora.js
+--
+m https://myfreecams.com/*
+m https://www.myfreecams.com/*
+j ssn/myfreecams.js
+--
+m https://pump.fun/coin/*
+m https://pump.fun/livechat/*
+j ssn/pumpfun.js
+--
+m https://*.online.church/*
+j ssn/onlinechurch.js
+--
+m https://beamstream.gg/*/chat
+j ssn/beamstream.js
+--
+m https://l2.games/popout/chat/*
+m https://l2.games/en/popout/chat/*
+j ssn/l2games.js
+--
+m https://worldswave.com/*
+m https://www.worldswave.com/*
+j ssn/worldswave.js
+--
+m https://sealteamsloth.com/*
+j ssn/sealteamsloth.js
+--
+m https://vaughn.live/*
+m https://www.vaughn.live/*
+j ssn/vaughn.js
+--
+m https://castyr.live/homebeta/popout-chat/*
+j ssn/castyr.js
+--
+m https://robotstreamer.com/chat.html?*c=*
+m https://www.robotstreamer.com/chat.html?*c=*
+j ssn/robotstreamer.js
+--
+m https://starvios.com/popout/chat/*
+m https://www.starvios.com/popout/chat/*
+j ssn/starvios.js
+--
+m https://starvios.com/popout/chat/*
+m https://www.starvios.com/popout/chat/*
+j ssn/inject/starvios.js
+--
+m https://gosh.com/*
+m https://www.gosh.com/*
+j ssn/gosh.js
+--
+m https://livacha.com/chat/*
+m https://www.livacha.com/chat/*
+j ssn/livacha.js
+--
+m https://beta.stream.space/chat-popup.php*
+m https://stream.space/chat-popup.php*
+j ssn/streamspace.js
+--
+m https://w.tv/*/chat
+m https://w.tv/*/chat?*
+m https://w.tv/*/chat/
+j ssn/wtv.js
+--
+m https://prime.gs/*?*chat_popout=1*
+j ssn/prime.js
+--
+m https://chzzk.naver.com/live/*/chat
+m https://chzzk.naver.com/live/*/chat?*
+m https://chzzk.naver.com/iframe/live/*/chat
+m https://chzzk.naver.com/iframe/live/*/chat?*
+j ssn/chzzk.js
+--
+m https://www.flextv.co.kr/channels/*/live*
+m https://flextv.co.kr/channels/*/live*
+j ssn/flextv.js
+--
+m https://parti.com/*
+j ssn/parti.js
+--
+m https://wave.video/*
+j ssn/wavevideo.js
+--
+m https://*.webinargeek.com/webinar/*
+m https://*.webinargeek.com/watch/*
+j ssn/webinargeek.js
+--
+m https://demo.openstreamingplatform.com/view/*chatOnly=True*
+j ssn/openstreamingplatform.js
+--
+m https://stream.place/*
+j ssn/streamplace.js
+--
+m https://simps.com/app/*
+j ssn/simps.js
+--
+m https://retake.tv/*
+j ssn/retake.js
+--
+m https://chat.truffle.vip/chat/*
+j ssn/truffle.js
+--
+m https://riverside.fm/studio/*
+j ssn/riverside.js
+--
+m https://studio.favorited.com/*
+j ssn/favorited.js
+--
+m https://pilled.net/*
+j ssn/pilled.js
+--
+m https://whop.com/*
+j ssn/whop.js
+--
+m https://www.ilmfix.de/programs/*
+j ssn/uscreen.js
+--
+m https://live.nicovideo.jp/watch/*
+j ssn/nicovideo.js
+--
+m https://rutube.ru/live/chat/*/
+j ssn/rutube.js
+--
+m https://live.fc2.com/*/
+j ssn/fc2.js
+--
+m https://*/*autoreloadwithsocialstream
+j ssn/autoreload.js
+--
+m https://steamcommunity.com/broadcast/chatonly/*
+j ssn/steam.js
+--
+m https://apps.megaphonetv.com/socialharvest/live/*
+j ssn/megaphonetv.js
+--
+m https://verticalpixelzone.com/*
+j ssn/verticalpixelzone.js
+--
+m https://vpzone.tv/*
+m https://www.vpzone.tv/*
+m https://*.vpzone.tv/*
+j ssn/vpzone.js
+--
+m https://vpzone.tv/*
+m https://www.vpzone.tv/*
+m https://*.vpzone.tv/*
+j ssn/inject/vpzone-ws.js
+--
+m https://*.mixlr.com/events/*
+j ssn/mixlr.js
+--
+m https://*.shareplay.tv/*
+m https://shareplay.tv/*
+j ssn/shareplay.js
+--
+m https://jaco.live/*
+j ssn/jaco.js
+--
+m https://cozy.tv/*
+j ssn/cozy.js
+--
+m https://music.gala.com/streaming/*
+j ssn/gala.js
+--
+m https://community.insidethe.show/*
+m https://community.talkinghealthtech.com/*
+m https://members.firstinfam.com/*
+m https://*.circle.so/*
+j ssn/circle.js
+--
+m https://*.patreon.com/*
+m https://patreon.com/*
+j ssn/patreon.js
+--
+m https://app.sessions.us/*
+j ssn/sessions.js
+--
+m https://www.whatnot.com/live/*
+m https://www.whatnot.com/dashboard/live/*
+m https://www.whatnot.com/*/live/*
+m https://whatnot.com/live/*
+m https://whatnot.com/*/live/*
+j ssn/inject/whatnot-ws.js
+--
+m https://www.whatnot.com/live/*
+m https://whatnot.com/live/*
+m https://www.whatnot.com/dashboard/live/*
+m https://www.whatnot.com/*/live/*
+m https://whatnot.com/*/live/*
+j ssn/whatnot.js
+--
+m https://www.younow.com/*
+j ssn/younow.js
+--
+m https://estrim.com/publications/view/*
+j ssn/estrim.js
+--
+m https://boltplus.tv/chatpopout/*
+m https://boltplus.tv/chatpopout?*
+j ssn/boltplus.js
+--
+m https://app.livestorm.co/*/live?*
+j ssn/livestorm.js
+--
+m https://www.sooplive.com/chat/*
+m https://play.sooplive.com/*
+m https://play.sooplive.co.kr/*
+m https://dashboard.sooplive.com/popup.php?streamerId=*
+j ssn/sooplive.js
+--
+m https://*.bandlab.com/*
+j ssn/bandlab.js
+--
+m https://maestro-launcher.vercel.app/
+j ssn/vercel.js
+--
+m https://*.twitcasting.tv/*
+m https://twitcasting.tv/*
+j ssn/twitcasting.js
+--
+m https://*.cbox.ws/box/*
+j ssn/cbox.js
+--
+m https://www.nonolive.com/*
+j ssn/nonolive.js
+--
+m https://webchat.quakenet.org/*
+j ssn/quakenet.js
+--
+m https://kiwiirc.com/nextclient/*
+j ssn/kiwiirc.js
+--
+m https://*.loco.gg/*
+m https://loco.gg/streamers/*
+m https://*.loco.com/*
+m https://loco.com/stream/*
+m https://loco.com/streamers/*
+m https://loco.com/chat/streamers/*
+j ssn/loco.js
+--
+m https://*.loco.gg/*
+m https://loco.gg/streamers/*
+m https://*.loco.com/*
+m https://loco.com/stream/*
+m https://loco.com/streamers/*
+m https://loco.com/chat/streamers/*
+j ssn/loco.js
+--
+m https://joystick.tv/u/*/chat
+j ssn/joystick.js
+--
+m https://joystick.tv/u/*/chat
+j ssn/inject/joystick-ws.js
+--
+m https://*.rooter.gg/*
+j ssn/rooter.js
+--
+m https://www.twitter.com/*
+m https://twitter.com/*
+m https://x.com/*/chat
+m https://x.com/*/live
+m https://x.com/*/livechat
+m https://www.x.com/*/chat
+m https://www.x.com/*/live
+m https://www.x.com/*/livechat
+m https://x.com/i/broadcasts/*
+x https://x.com/i/chat*
+x https://www.x.com/i/chat*
+x https://twitter.com/i/chat*
+x https://www.twitter.com/i/chat*
+x https://x.com/messages*
+x https://www.x.com/messages*
+x https://twitter.com/messages*
+x https://www.twitter.com/messages*
+x https://x.com/notifications*
+x https://www.x.com/notifications*
+x https://twitter.com/notifications*
+x https://www.twitter.com/notifications*
+j ssn/x.js
+--
+m https://studio.x.com/live*
+j ssn/x-studio.js
+--
+m https://www.x.com/*
+m https://x.com/*
+x https://x.com/i/chat*
+x https://www.x.com/i/chat*
+x https://x.com/i/bookmarks*
+x https://www.x.com/i/bookmarks*
+x https://x.com/messages*
+x https://www.x.com/messages*
+x https://x.com/notifications*
+x https://www.x.com/notifications*
+x https://x.com/bookmarks*
+x https://www.x.com/bookmarks*
+x https://x.com/settings*
+x https://www.x.com/settings*
+x https://x.com/compose*
+x https://www.x.com/compose*
+j ssn/static/x.js
+--
+m https://www.threads.net/*
+j ssn/static/threads.js
+--
+m https://tellonym.me/*
+j ssn/tellonym.js
+--
+m https://*.floatplane.com/popout/livechat
+j ssn/floatplane.js
+--
+m https://chat.castr.io/*
+j ssn/castr.js
+--
+m https://www.tradingview.com/streams/*
+j ssn/tradingview.js
+--
+m https://cloud.malte-schroeder.de/call/*
+j ssn/nextcloud.js
+--
+m https://www.youtube.com/watch?v=*&socialstream
+m https://youtube.com/live_chat*
+m https://www.youtube.com/live_chat*
+j ssn/youtube.js
+--
+m https://studio.youtube.com/live_chat*
+j ssn/youtube.js
+--
+m https://www.youtube.com/*
+j ssn/static/youtube_static.js
+--
+m https://meet.google.com/*
+j ssn/meets.js
+--
+m https://*.rokfin.com/popout/chat/*
+m https://rokfin.com/popout/chat/*
+j ssn/rokfin.js
+--
+m https://app.sli.do/event/*
+m https://admin.sli.do/event/*
+m https://wall.sli.do/event/*
+j ssn/slido.js
+--
+m https://play.quickchannel.com/*
+j ssn/quickchannel.js
+--
+m https://*.locals.com/*
+m https://locals.com/*
+j ssn/locals.js
+--
+m https://editor.wixapps.net/render/prod/modals/wix-vod-widget/*
+j ssn/wix2.js
+--
+m https://*.wix.com/*
+j ssn/wix.js
+--
+m https://www.nimo.tv/popout/chat/*
+m https://dashboard.nimo.tv/popout/chat/*
+j ssn/nimo.js
+--
+m https://kick.com/*/chatroom
+m https://kick.com/*/*/chatroom
+m https://kick.com/popout/*/chat
+m https://kick.com/*/popout/*/chat
+j ssn/kick.js
+--
+m https://goodgame.ru/*/chat*
+m https://www.goodgame.ru/*/chat*
+j ssn/inject/goodgame.js
+--
+m https://goodgame.ru/*/chat*
+m https://www.goodgame.ru/*/chat*
+j ssn/goodgame.js
+--
+m https://kick.com/*
+j ssn/static/kick_chatroom_scout.js
+--
+m https://app.clouthub.com/*
+j ssn/cloudhub.js
+--
+m https://bilibili.tv/*/live/*
+m https://*.bilibili.tv/*/live/*
+j ssn/bilibili.js
+--
+m https://live.bilibili.com/*
+j ssn/bilibilicom.js
+--
+m https://www.bitchute.com/video/*
+m https://www.bitchute.com/popChat/*
+j ssn/bitchute.js
+--
+m https://piczel.tv/chat/*
+m https://*.piczel.tv/chat/*
+m https://piczel.tv/watch/*
+m https://*.piczel.tv/watch/*
+j ssn/piczel.js
+--
+m https://*.roll20.net/*
+m https://roll20.net/*
+j ssn/roll20.js
+--
+m https://hou.la/live/*
+m https://hou.la/a/live*
+m https://hou.la/studio/live/comments*
+j ssn/houla.js
+--
+m https://minnit.chat/*&popout
+m https://*.minnit.chat/*&popout
+m https://*.minnit.chat/*/Main
+j ssn/minnit.js
+--
+m *://*.chatango.com/*
+j ssn/chatango.js
+--
+m https://chatroll.com/embed/chat/*
+j ssn/chatroll.js
+--
+m https://odysee.com/$/popout/*
+j ssn/odysee.js
+--
+m https://picarto.tv/chatpopout/*
+m https://www.picarto.tv/chatpopout/*
+j ssn/picarto.js
+--
+m https://multichat.livepush.io/*
+j ssn/livepush.js
+--
+m https://dlive.tv/c/*
+j ssn/dlive.js
+--
+m https://instafeed.me/*
+j ssn/instafeed.js
+--
+m https://web.whatsapp.com/
+j ssn/whatsapp.js
+--
+m https://*.twitch.tv/popout/*
+j ssn/twitch.js
+--
+m https://*.twitch.tv/popout/*/chat*
+j ssn/twitch.js
+--
+m https://*.twitch.tv/*
+j ssn/inject/twitch-ad-player.js
+--
+m https://*.twitch.tv/*
+j ssn/static/twitch_points.js
+--
+m https://facebook.com/*
+m https://web.facebook.com/*
+m https://www.facebook.com/*
+m https://business.facebook.com/*
+m https://*.workplace.com/*
+j ssn/facebook.js
+--
+m https://www.ebay.com/ebaylive/events/*
+m https://www.ebay.co.uk/ebaylive/events/*
+m https://www.ebay.de/ebaylive/events/*
+m https://www.ebay.com.au/ebaylive/events/*
+m https://www.ebay.ca/ebaylive/events/*
+m https://cafr.ebay.ca/ebaylive/events/*
+m https://www.ebay.fr/ebaylive/events/*
+m https://www.ebay.it/ebaylive/events/*
+m https://www.ebay.es/ebaylive/events/*
+m https://www.ebay.nl/ebaylive/events/*
+m https://www.ebay.ie/ebaylive/events/*
+m https://www.ebay.at/ebaylive/events/*
+m https://www.ebay.ch/ebaylive/events/*
+m https://www.ebay.pl/ebaylive/events/*
+m https://www.ebay.be/ebaylive/events/*
+m https://befr.ebay.be/ebaylive/events/*
+m https://benl.ebay.be/ebaylive/events/*
+m https://www.ebay.com.hk/ebaylive/events/*
+m https://www.ebay.com.sg/ebaylive/events/*
+m https://www.ebay.com.my/ebaylive/events/*
+m https://www.ebay.ph/ebaylive/events/*
+m https://ir.ebaystatic.com/cr/ebaylivepubweb/liveassets/shoplive/*
+j ssn/ebay.js
+--
+m https://www.ebay.com/ebaylive/events/*
+m https://www.ebay.co.uk/ebaylive/events/*
+m https://www.ebay.de/ebaylive/events/*
+m https://www.ebay.com.au/ebaylive/events/*
+m https://www.ebay.ca/ebaylive/events/*
+m https://cafr.ebay.ca/ebaylive/events/*
+m https://www.ebay.fr/ebaylive/events/*
+m https://www.ebay.it/ebaylive/events/*
+m https://www.ebay.es/ebaylive/events/*
+m https://www.ebay.nl/ebaylive/events/*
+m https://www.ebay.ie/ebaylive/events/*
+m https://www.ebay.at/ebaylive/events/*
+m https://www.ebay.ch/ebaylive/events/*
+m https://www.ebay.pl/ebaylive/events/*
+m https://www.ebay.be/ebaylive/events/*
+m https://befr.ebay.be/ebaylive/events/*
+m https://benl.ebay.be/ebaylive/events/*
+m https://www.ebay.com.hk/ebaylive/events/*
+m https://www.ebay.com.sg/ebaylive/events/*
+m https://www.ebay.com.my/ebaylive/events/*
+m https://www.ebay.ph/ebaylive/events/*
+j ssn/inject/ebay-ws.js
+--
+m https://watch.owncast.online/*
+m https://live.simontv.org/embed/chat/readwrite/*
+j ssn/owncast.js
+--
+m https://*.zoom.us/*
+m https://zoom.us/*
+m https://*.zoom.com/*
+m https://zoom.com/*
+j ssn/zoom.js
+--
+m https://www.crowdcast.io/e/*
+j ssn/crowdcast.js
+--
+m https://discord.com/*
+m https://discord.gg/*
+j ssn/discord.js
+--
+m https://streamkit.discord.com/overlay/chat/*
+j ssn/discordstreamkit.js
+--
+m https://discord.com/channels/*
+j ssn/capturevideo.js
+--
+m https://www.mixcloud.com/live/*/chat/
+j ssn/mixcloud.js
+--
+m https://www.vimeo.com/live*
+m https://vimeo.com/live*
+m https://vimeo.com/event/*
+j ssn/vimeo.js
+--
+m https://livestream.com/accounts/*
+j ssn/livestream.js
+--
+m https://*.on24.com/view/*
+j ssn/on24.js
+--
+m https://arena.social/*
+j ssn/arenasocial.js
+--
+m https://teams.live.com/*
+m https://teams.cloud.microsoft/*
+m https://teams.microsoft.com/*
+j ssn/teams.js
+--
+m https://*/plugins/livechat/*router/webchat/room/*
+m https://*/p/livechat/room?room=*
+j ssn/peertube.js
+--
+m https://www.instagram.com/*
+j ssn/instagram.js
+--
+m https://substack.com/*
+m https://*.substack.com/*
+j ssn/substack.js
+--
+m https://www.tiktok.com/*live*
+m https://livecenter.tiktok.com/*
+j ssn/inject/tiktok-gift.js
+--
+m https://www.tiktok.com/*live*
+m https://livecenter.tiktok.com/*
+j ssn/tiktok.js
+--
+m https://tikfinity.zerody.one/widget/activity-feed*
+m https://tikfinity.zerody.one/widget/vite/src/activity-feed/*
+m https://widgets.tikfinity.com/*
+m https://44d4d505-b6f1-46fe-94e3-8b61a456f875.tikfinity-browser-source.com/*
+j ssn/tikfinity.js
+--
+m https://www.linkedin.com/*
+m https://linkedin.com/*
+j ssn/linkedin.js
+--
+m https://*.webex.com/*
+m https://webex.com/*
+j ssn/webex.js
+--
+m https://*.telegram.org/z/*
+m https://*.telegram.org/a/*
+j ssn/telegram.js
+--
+m https://*.telegram.org/k/*
+j ssn/telegramk.js
+--
+m https://chat.restream.io/*
+j ssn/restream.js
+--
+m https://www.amazon.com/live*
+m https://www.amazon.com/b/?node=*&broadcast=*
+j ssn/amazon.js
+--
+m https://rumble.com/chat/popup/*
+m https://rumble.com/*/live
+m https://www.rumble.com/chat/popup/*
+m https://www.rumble.com/*/live
+j ssn/rumble.js
+--
+m https://app.slack.com/client/*
+j ssn/slack.js
+--
+m https://app.chime.aws/meetings/*
+j ssn/chime.js
+--
+m https://ci.me/*
+m https://www.ci.me/*
+j ssn/cime.js
+--
+m https://www.buzzit.ca/event/*/chat
+j ssn/buzzit.js
+--
+m https://vk.com/*
+j ssn/vklive.js
+--
+m https://live.vkplay.ru/*/only-chat?*
+m https://vkplay.live/*/only-chat?*
+m https://live.vkvideo.ru/*/only-chat
+j ssn/vkvideo.js
+--
+m https://streamlabs.com/alert-box/*
+m https://streamlabs.com/widgets/frame/alertbox/*
+j ssn/streamlabs.js
+--
+m https://streamelements.com/overlay/*
+j ssn/streamelements.js
+--

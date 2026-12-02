@@ -56,11 +56,19 @@ O overlay também funciona numa Fonte de Navegador comum ou em outro programa:
 `only=chat|activity`, `platforms=twitch,youtube` (filtra por plataforma). O feed de atividades também funciona
 como fonte de navegador: `http://127.0.0.1:8765/activity.html?transparent=1` (opções: `kinds=donation,sub,follow,raid,other`, `font=18`).
 
-### Leitor personalizado
+### Personalizado (qualquer site)
 
-Para um site que não está na lista, escolha **Personalizado**, cole o link da página do chat e informe os
-seletores CSS: *cada mensagem* (obrigatório, ex.: `.chat-line`), *autor*, *texto* e *avatar*. Mensagens que já
-estavam na página quando ela carrega são ignoradas; só as novas entram no chat unificado.
+Escolha **Personalizado** e cole o link da página do chat. Não precisa de mais nada:
+
+1. Se o link for de um dos **mais de 170 sites** que o Social Stream Ninja suporta (Rumble, DLive, Trovo, Picarto,
+   Owncast, Discord, Restream, Streamlabs, Zoom, Vimeo e muitos outros), o plugin usa o leitor certo sozinho
+   (regras em `data/scrapers/ssn/sites.txt`).
+2. Se for de uma plataforma do menu (YouTube, Kick…), usa o leitor dela.
+3. Se for de qualquer outro site, um detector automático percebe em qual lista as mensagens novas aparecem e lê
+   nome, texto e avatar. As mensagens que já estavam na página ficam de fora.
+
+Os seletores CSS (*cada mensagem*, *autor*, *texto*, *avatar*) continuam disponíveis, mas são opcionais: servem
+para afinar a leitura num site que o detector não entenda bem.
 
 ## Por que é leve
 

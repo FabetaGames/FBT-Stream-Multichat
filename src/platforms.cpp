@@ -159,6 +159,179 @@ std::string kick_url(const std::string &raw)
 
 } // namespace
 
+namespace {
+
+std::string lower_ascii(std::string s)
+{
+	for (auto &c : s)
+		c = (char)std::tolower((unsigned char)c);
+	return s;
+}
+
+/* Glob with '*' only. */
+bool glob(const std::string &text, const std::string &pat)
+{
+	size_t t = 0, p = 0, star = std::string::npos, mark = 0;
+	while (t < text.size()) {
+		if (p < pat.size() && pat[p] == '*') {
+			star = p++;
+			mark = t;
+		} else if (p < pat.size() && pat[p] == text[t]) {
+			p++;
+			t++;
+		} else if (star != std::string::npos) {
+			p = star + 1;
+			t = ++mark;
+		} else {
+			return false;
+		}
+	}
+	while (p < pat.size() && pat[p] == '*')
+		p++;
+	return p == pat.size();
+}
+
+struct UrlParts {
+	std::string scheme, host, path; /* path includes the query, not the fragment */
+};
+
+bool split_url(const std::string &url, UrlParts &out)
+{
+	size_t s = url.find("://");
+	if (s == std::string::npos)
+		return false;
+	out.scheme = lower_ascii(url.substr(0, s));
+	std::string rest = url.substr(s + 3);
+	rest = rest.substr(0, rest.find('#'));
+	size_t slash = rest.find('/');
+	out.host = lower_ascii(rest.substr(0, slash));
+	out.path = slash == std::string::npos ? "/" : rest.substr(slash);
+	size_t q = out.host.find('?');
+	if (q != std::string::npos) {
+		out.path = "/" + out.host.substr(q);
+		out.host = out.host.substr(0, q);
+	}
+	size_t at = out.host.rfind('@');
+	if (at != std::string::npos)
+		out.host = out.host.substr(at + 1);
+	size_t colon = out.host.find(':');
+	if (colon != std::string::npos)
+		out.host = out.host.substr(0, colon);
+	return !out.host.empty();
+}
+
+} // namespace
+
+std::vector<SiteRule> parse_site_rules(const std::string &text)
+{
+	std::vector<SiteRule> rules;
+	SiteRule cur;
+	auto flush = [&]() {
+		if (!cur.matches.empty() && !cur.scripts.empty())
+			rules.push_back(cur);
+		cur = SiteRule();
+	};
+	size_t start = 0;
+	while (start <= text.size()) {
+		size_t end = text.find('\n', start);
+		std::string line = text.substr(start, end == std::string::npos ? std::string::npos : end - start);
+		if (!line.empty() && line.back() == '\r')
+			line.pop_back();
+		if (line == "--")
+			flush();
+		else if (line.size() > 2 && line[1] == ' ') {
+			std::string value = line.substr(2);
+			if (line[0] == 'm')
+				cur.matches.push_back(value);
+			else if (line[0] == 'x')
+				cur.exclude.push_back(value);
+			else if (line[0] == 'j')
+				cur.scripts.push_back(value);
+		}
+		if (end == std::string::npos)
+			break;
+		start = end + 1;
+	}
+	flush();
+	return rules;
+}
+
+bool url_matches_pattern(const std::string &url, const std::string &pattern)
+{
+	UrlParts u, p;
+	if (!split_url(url, u))
+		return false;
+	size_t s = pattern.find("://");
+	if (s == std::string::npos)
+		return false;
+	p.scheme = lower_ascii(pattern.substr(0, s));
+	std::string rest = pattern.substr(s + 3);
+	size_t slash = rest.find('/');
+	p.host = lower_ascii(rest.substr(0, slash));
+	p.path = slash == std::string::npos ? "/*" : rest.substr(slash);
+	size_t colon = p.host.find(':');
+	if (colon != std::string::npos)
+		p.host = p.host.substr(0, colon);
+
+	if (p.scheme == "*") {
+		if (u.scheme != "http" && u.scheme != "https")
+			return false;
+	} else if (p.scheme != u.scheme) {
+		return false;
+	}
+
+	if (p.host != "*") {
+		if (p.host.rfind("*.", 0) == 0) {
+			std::string base = p.host.substr(2);
+			bool sub = u.host.size() > base.size() &&
+				   u.host.compare(u.host.size() - base.size() - 1, base.size() + 1, "." + base) == 0;
+			if (u.host != base && !sub)
+				return false;
+		} else if (p.host != u.host) {
+			return false;
+		}
+	}
+	return glob(u.path, p.path);
+}
+
+std::vector<std::string> scripts_for_custom_url(const std::string &url, const std::vector<SiteRule> &rules)
+{
+	UrlParts u;
+	if (!split_url(url, u))
+		return {"custom.js"};
+	auto on = [&](const char *domain) {
+		std::string d = domain;
+		return u.host == d || (u.host.size() > d.size() &&
+				       u.host.compare(u.host.size() - d.size() - 1, d.size() + 1, "." + d) == 0);
+	};
+	/* Our own readers for platforms that have them. */
+	if (on("youtube.com") || on("youtu.be"))
+		return find_platform("youtube")->scripts;
+	if (on("kick.com"))
+		return find_platform("kick")->scripts;
+
+	std::vector<std::string> out;
+	for (const auto &rule : rules) {
+		bool hit = false;
+		for (const auto &m : rule.matches)
+			if (url_matches_pattern(url, m)) {
+				hit = true;
+				break;
+			}
+		for (const auto &x : rule.exclude)
+			if (hit && url_matches_pattern(url, x))
+				hit = false;
+		if (!hit)
+			continue;
+		for (const auto &s : rule.scripts)
+			if (std::find(out.begin(), out.end(), s) == out.end())
+				out.push_back(s);
+	}
+	if (out.empty())
+		out.push_back("custom.js");
+	return out;
+}
+
 std::string collector_url(const std::string &platform_id, const std::string &raw_input)
 {
 	std::string in = trim(raw_input);
