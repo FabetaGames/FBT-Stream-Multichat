@@ -15,7 +15,7 @@ Electron separado: tudo roda dentro do próprio OBS, reaproveitando o navegador 
 | Plataforma | Como lê o chat | Login? | O que digitar em "Canal / link" |
 |---|---|---|---|
 | Twitch | conexão direta (IRC anônimo), **sem navegador** | não | nome do canal |
-| YouTube | aba de navegador (chat popout) | não | `@canal`, ID do vídeo ou link da live |
+| YouTube | aba de navegador + conexão interna do chat do YouTube (não depende da tela; plano B: leitura da página) | não | `@canal`, ID do vídeo ou link da live |
 | Kick | aba de navegador + feed em tempo real da Kick (Pusher), sem depender do HTML da página | não | nome do canal |
 | TikTok | aba de navegador | às vezes | `@usuario` |
 | Facebook | aba de navegador | **sim** | link do vídeo ao vivo |

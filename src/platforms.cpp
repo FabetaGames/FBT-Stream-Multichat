@@ -14,7 +14,7 @@ const std::vector<PlatformInfo> &platforms()
 		 false,
 		 false,
 		 "link do canal ou da live (ou o @ exato, ex.: @canal-abc)",
-		 {"ssn/youtube.js"}},
+		 {"youtube-api.js", "lazy:ssn/youtube.js"}},
 		{"kick", "Kick", false, false, "nome do canal", {"kick-ws.js", "lazy:ssn/kick.js"}},
 		{"tiktok", "TikTok", false, false, "@usuario", {"ssn/inject/tiktok-gift.js", "ssn/tiktok.js"}},
 		{"facebook", "Facebook", false, true, "link do vídeo ao vivo", {"ssn/facebook.js"}},

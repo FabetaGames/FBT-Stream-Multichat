@@ -343,6 +343,36 @@ await kf.evaluate(() => window.__OCU_PING && window.__OCU_PING());
 await wait(500);
 check(await kf.evaluate(() => window.__planB === true && window.__OCU_LAZY.length === 2), 'Kick: sem sala nenhuma -> ativa o plano B (leitor da página)');
 
+// ---- YouTube pela conexão interna (live_chat simulado)
+let ytPolls = 0;
+const ytChatPage = `<html><head><title>chat</title><script>
+  window.ytcfg = { data_: { INNERTUBE_API_KEY: 'KEY123', INNERTUBE_CONTEXT: { client: { clientName: 'WEB', clientVersion: '2.2026' } } }, get: function (k) { return this.data_[k]; } };
+  window.ytInitialData = { contents: { liveChatRenderer: { continuations: [{ invalidationContinuationData: { continuation: 'C0', timeoutMs: 1000 } }] } } };
+</script></head><body>chat</body></html>`;
+const ytAction = (id, name, text, extra) => ({ addChatItemAction: { item: { [extra && extra.kind || 'liveChatTextMessageRenderer']: Object.assign({ id, authorName: { simpleText: name }, authorPhoto: { thumbnails: [{ url: '//yt3.ggpht.com/a.jpg' }] }, authorExternalChannelId: 'UC' + name, message: { runs: [{ text }, { emoji: { emojiId: '\u{1F600}', shortcuts: [':grin:'], image: { thumbnails: [{ url: 'https://e/1.png' }] } } }, { emoji: { emojiId: 'UCx/abc', isCustomEmoji: true, shortcuts: [':fbt:'], image: { thumbnails: [{ url: 'https://yt3.ggpht.com/custom.png' }] } } }] }, authorBadges: [{ liveChatAuthorBadgeRenderer: { icon: { iconType: 'MODERATOR' } } }] }, extra && extra.fields || {}) } } });
+await ctx.route('https://www.youtube.com/**', async r => {
+  const u = r.request().url();
+  if (u.includes('/live_chat?') && r.request().method() === 'GET') return r.fulfill({ contentType: 'text/html', body: ytChatPage });
+  if (u.includes('/youtubei/v1/live_chat/get_live_chat')) {
+    const body = JSON.parse(r.request().postData());
+    ytPolls++;
+    const actions = body.continuation === 'C0' ? [ytAction('y1', 'Espectador', 'olá <b>live</b> '), ytAction('y2', 'Generoso', 'valeu!', { kind: 'liveChatPaidMessageRenderer', fields: { purchaseAmountText: { simpleText: 'R$ 10,00' } } })]
+      : body.continuation === 'C1' ? [ytAction('y1', 'Espectador', 'repetida'), { markChatItemAsDeletedAction: { targetItemId: 'y1' } }] : [];
+    return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ continuationContents: { liveChatContinuation: { continuations: [{ invalidationContinuationData: { continuation: body.continuation === 'C0' ? 'C1' : 'C2', timeoutMs: 1000 } }], actions } } }) });
+  }
+  if (u.includes('/youtubei/v1/updated_metadata')) return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ actions: [{ updateViewershipAction: { viewCount: { videoViewCountRenderer: { viewCount: { simpleText: '1.234 assistindo' }, originalViewCount: '1234' } } } }] }) });
+  return r.fallback();
+});
+await openCollector('yt1', 'youtube', ['youtube-api.js', 'lazy:ssn/youtube.js'], 'https://www.youtube.com/live_chat?is_popout=1&v=Ab3_dE-fGhI');
+await wait(4500);
+const ytRows = dock.locator('.msg[data-source="yt1"]');
+console.log('youtube:', (await ytRows.locator('.name').allTextContents()).join(' | '), 'polls=' + ytPolls);
+check(ytPolls >= 2, 'YouTube: plugin busca mensagens novas sozinho (' + ytPolls + ' pedidos)');
+check(await dock.locator('.msg[data-source="yt1"] .name', { hasText: 'Generoso' }).count() === 1, 'YouTube: Super Chat chega com valor');
+check(await dock.locator('.msg[data-source="yt1"].donation .donation-amount', { hasText: 'R$ 10,00' }).count() === 1, 'YouTube: valor do Super Chat destacado');
+check(await dock.locator('.msg[data-source="yt1"][data-id="y1"]').count() === 0, 'YouTube: mensagem apagada pela moderação some (e repetida não duplica)');
+check(await panel.locator('.plat', { hasText: 'Canal YT' }).locator('.viewers').textContent() === '1.234', 'YouTube: espectadores aparecem no painel');
+
 check(errors.length === 0, 'sem erros de JS nas páginas' + (errors.length ? ': ' + errors.join(' / ') : ''));
 pumps.forEach(clearInterval);
 await browser.close();
