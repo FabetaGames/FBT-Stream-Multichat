@@ -249,9 +249,9 @@ void Controller::loadWebDock(WebDock &d)
 {
 	if (!d.holder)
 		return;
-	std::string url = "http://127.0.0.1:" + std::to_string(settings_.port) + "/" + d.page;
+	std::string url = "http://127.0.0.1:" + std::to_string(port()) + "/" + d.page;
 	if (!server_.running()) {
-		d.message->setText(T("Dock.ServerFailed").arg(settings_.port));
+		d.message->setText(T("Dock.ServerFailed").arg(port()));
 		d.message->show();
 		if (d.view)
 			d.view->hide();
@@ -305,8 +305,22 @@ void Controller::applyCore(const PluginSettings &next, bool initial)
 		char *web = obs_module_file("web");
 		std::string root = web ? web : "";
 		bfree(web);
-		if (!server_.start((uint16_t)settings_.port, root))
-			uc::log(LogLevel::Error, "could not start the local server on port %d", settings_.port);
+		/* If the port is taken (another OBS open, another app), use the next free one
+		 * instead of failing: every page and overlay URL is built from port(). */
+		activePort_ = 0;
+		for (int candidate = settings_.port; candidate < settings_.port + 20 && candidate <= 65535;
+		     ++candidate) {
+			if (server_.start((uint16_t)candidate, root)) {
+				activePort_ = candidate;
+				break;
+			}
+		}
+		if (!activePort_)
+			uc::log(LogLevel::Error, "could not start the local server on ports %d-%d", settings_.port,
+				settings_.port + 19);
+		else if (activePort_ != settings_.port)
+			uc::log(LogLevel::Warning, "port %d is in use, local server is on port %d instead",
+				settings_.port, activePort_);
 		if (!initial)
 			refresh_overlay_sources();
 	}
@@ -367,7 +381,7 @@ void Controller::applyUi()
 		if (spec.url.empty())
 			hub_.set_source_state(c.id, "error");
 	}
-	connections_->setSummaryUrl("http://127.0.0.1:" + std::to_string(settings_.port) + "/status.html");
+	connections_->setSummaryUrl("http://127.0.0.1:" + std::to_string(port()) + "/status.html");
 	connections_->setCollectors(collectors);
 	ensureCollectorsStarted();
 }

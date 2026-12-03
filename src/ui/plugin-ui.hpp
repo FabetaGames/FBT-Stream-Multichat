@@ -36,7 +36,8 @@ public:
 	void start();       /* OBS finished loading: browser panels and collectors */
 	void shutdown();    /* OBS exiting */
 
-	int port() const { return settings_.port; }
+	/* Port the local server really listens on (the configured one, or the next free one). */
+	int port() const { return activePort_ ? activePort_ : settings_.port; }
 	void openSettings();
 
 private:
@@ -65,6 +66,7 @@ private:
 	void loadChatView();
 
 	PluginSettings settings_;
+	int activePort_ = 0;
 	LocalServer server_;
 	ChatHub hub_{server_};
 	std::vector<std::unique_ptr<TwitchIrc>> twitch_;
