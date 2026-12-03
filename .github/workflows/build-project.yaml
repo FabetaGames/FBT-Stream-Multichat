@@ -309,7 +309,7 @@ jobs:
             }
           }
 
-          & $Makensis /V3 "/DVERSION=${Version}" "/DVI_VERSION=${Version}.0" "/DSRC=${Src}" "/DOUTFILE=${Out}" installer/windows/installer.nsi
+          & $Makensis /V3 /INPUTCHARSET UTF8 "/DVERSION=${Version}" "/DVI_VERSION=${Version}.0" "/DSRC=${Src}" "/DOUTFILE=${Out}" installer/windows/installer.nsi
           if ( $LASTEXITCODE -ne 0 ) { throw "makensis failed with exit code ${LASTEXITCODE}" }
           Get-Item $Out | Format-List Name, Length
 
