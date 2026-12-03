@@ -109,9 +109,15 @@ automaticamente e deixa os pacotes em *Artifacts*. Criando uma tag `0.1.0`, ele 
   execute. Ele detecta o OBS instalado sozinho; para o **OBS portátil**, clique em *Procurar* e escolha a pasta dele.
   Como o instalador não tem assinatura digital, o Windows pode mostrar "O Windows protegeu o computador": clique em
   *Mais informações → Executar assim mesmo*. Para desinstalar: Configurações do Windows → Aplicativos.
-- **Windows (manual):** copie `bin\64bit\fbt-stream-multichat.dll` para `<pasta do OBS>\obs-plugins\64bit\` e o
-  conteúdo de `data` para `<pasta do OBS>\data\obs-plugins\fbt-stream-multichat\` (vale para o OBS instalado e o
-  portátil).
+- **Windows (manual), OBS 33 ou mais novo:** crie a pasta `fbt-stream-multichat` e coloque dentro dela
+  `fbt-stream-multichat.dll` e uma pasta `data` com o conteúdo de `data` do zip:
+  - OBS instalado: `C:\ProgramData\obs-studio\plugins\fbt-stream-multichat\`
+  - OBS portátil: `<pasta do OBS>\plugins\fbt-stream-multichat\` (pasta `plugins` ao lado de `bin`)
+
+  Não coloque nada na pasta `core`: o OBS 33 só carrega de lá os plugins dele.
+- **Windows (manual), OBS 32 ou anterior:** copie `bin\64bit\fbt-stream-multichat.dll` para
+  `<pasta do OBS>\obs-plugins\64bit\` e o conteúdo de `data` para
+  `<pasta do OBS>\data\obs-plugins\fbt-stream-multichat\`.
 - **macOS:** instale o `.pkg` gerado.
 - **Ubuntu:** instale o `.deb` gerado.
 

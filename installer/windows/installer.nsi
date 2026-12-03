@@ -1,8 +1,7 @@
 ﻿; FBT Stream Multichat - instalador para Windows (NSIS 3)
 ;
-; Funciona com o OBS instalado e com o OBS portátil: copia o plugin para dentro
-; da pasta do OBS escolhida (layout "obs-plugins\64bit" + "data\obs-plugins\<id>"),
-; que as duas versões carregam.
+; Funciona com o OBS instalado e com o OBS portátil, no layout novo de plugins
+; do OBS 33 (pasta "plugins\<id>") e no layout antigo (obs-plugins\64bit).
 ;
 ; Gerado pelo GitHub Actions:
 ;   makensis /DVERSION=0.1.0 /DVI_VERSION=0.1.0.0 /DSRC=<pasta com bin e data> /DOUTFILE=<saida.exe> installer.nsi
@@ -30,7 +29,7 @@ ManifestDPIAware true
 !define NAME "FBT Stream Multichat"
 !define ID "fbt-stream-multichat"
 !define PUBLISHER "Fabetargt"
-!define URL "https://github.com/Fabetargt/FBT-Stream-Multichat"
+!define URL "https://github.com/FabetaGames/FBT-Stream-Multichat"
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${ID}"
 ; Tamanho de "\data\obs-plugins\fbt-stream-multichat", para achar a pasta do OBS a partir do desinstalador
 !define DATA_SUFFIX_LEN 38
@@ -61,7 +60,7 @@ VIAddVersionKey /LANG=0 "LegalCopyright" "GPL-3.0"
 !define MUI_WELCOMEPAGE_TEXT "Este assistente instala o plugin ${NAME} ${VERSION} no OBS Studio.$\r$\n$\r$\nFunciona com o OBS instalado e com o OBS portátil.$\r$\n$\r$\nFeche o OBS antes de continuar."
 !insertmacro MUI_PAGE_WELCOME
 
-!define MUI_DIRECTORYPAGE_TEXT_TOP "Escolha a pasta do OBS Studio: a que contém as pastas bin, data e obs-plugins.$\r$\n$\r$\nO OBS instalado já foi detectado automaticamente. Para o OBS portátil, clique em Procurar e escolha a pasta dele."
+!define MUI_DIRECTORYPAGE_TEXT_TOP "Escolha a pasta do OBS Studio: a que contém as pastas bin e data.$\r$\n$\r$\nO OBS instalado já foi detectado automaticamente. Para o OBS portátil, clique em Procurar e escolha a pasta dele."
 !define MUI_DIRECTORYPAGE_TEXT_DESTINATION "Pasta do OBS Studio"
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE DirLeave
 !insertmacro MUI_PAGE_DIRECTORY
@@ -98,12 +97,17 @@ FunctionEnd
 
 ; ---------------------------------------------------------------- instalação
 
-; Where this OBS keeps its plugins. OBS 32 and older: obs-plugins\64bit + data\obs-plugins.
-; Newer versions changed the layout, so the installer looks for OBS's own browser plugin
-; (obs-browser.dll and its data folder) and installs next to it.
+; Where this OBS loads third-party plugins from:
+;   OBS 33+ instalado : C:\ProgramData\obs-studio\plugins\<id>\<id>.dll  + ...\<id>\data
+;   OBS 33+ portátil  : <OBS>\plugins\<id>\<id>.dll                       + ...\<id>\data
+;   OBS 32 e anteriores: <OBS>\obs-plugins\64bit\<id>.dll + <OBS>\data\obs-plugins\<id>
+; OBS 33 only loads its own plugins from "core", so nothing of ours may go there.
 Var DllDir
-Var DataRoot
+Var DataDir
+Var UninstDir
 Var ObsExe
+Var NewLayout
+Var Portable
 
 Function .onInit
   SetRegView 64
@@ -121,46 +125,42 @@ Function FoundObsExe
   Push "StopLocate"
 FunctionEnd
 
-Function FoundBrowserDll
-  StrCpy $DllDir $R8
-  Push "StopLocate"
-FunctionEnd
-
-Function FoundBrowserData
-  ; The data folder of obs-browser has a "locale" subfolder; its parent holds every plugin's data.
-  ${If} ${FileExists} "$R9\locale\*.*"
-    StrCpy $DataRoot $R8
-    Push "StopLocate"
-  ${Else}
-    Push $0
-  ${EndIf}
-FunctionEnd
-
 Function FindLayout
   StrCpy $ObsExe ""
-  StrCpy $DllDir ""
-  StrCpy $DataRoot ""
   ${If} ${FileExists} "$INSTDIR\bin\64bit\obs64.exe"
     StrCpy $ObsExe "$INSTDIR\bin\64bit\obs64.exe"
   ${Else}
     ${Locate} "$INSTDIR" "/L=F /M=obs64.exe /G=1" "FoundObsExe"
   ${EndIf}
-  ${If} ${FileExists} "$INSTDIR\obs-plugins\64bit\obs-browser.dll"
-    StrCpy $DllDir "$INSTDIR\obs-plugins\64bit"
+
+  ; Portátil: tem a pasta config ou um arquivo de modo portátil na raiz.
+  StrCpy $Portable 0
+  ${If} ${FileExists} "$INSTDIR\config\*.*"
+  ${OrIf} ${FileExists} "$INSTDIR\portable_mode.txt"
+  ${OrIf} ${FileExists} "$INSTDIR\obs_portable_mode.txt"
+  ${OrIf} ${FileExists} "$INSTDIR\portable_mode"
+  ${OrIf} ${FileExists} "$INSTDIR\obs_portable_mode"
+    StrCpy $Portable 1
+  ${EndIf}
+
+  ; OBS 33+: os plugins do próprio OBS ficam em "core".
+  StrCpy $NewLayout 0
+  ${If} ${FileExists} "$INSTDIR\core\*.*"
+    StrCpy $NewLayout 1
+  ${EndIf}
+
+  ${If} $NewLayout == 1
+    ${If} $Portable == 1
+      StrCpy $UninstDir "$INSTDIR\plugins\${ID}"
+    ${Else}
+      StrCpy $UninstDir "$COMMONAPPDATA\obs-studio\plugins\${ID}"
+    ${EndIf}
+    StrCpy $DllDir "$UninstDir"
+    StrCpy $DataDir "$UninstDir\data"
   ${Else}
-    ${Locate} "$INSTDIR" "/L=F /M=obs-browser.dll /G=1" "FoundBrowserDll"
-  ${EndIf}
-  ${If} ${FileExists} "$INSTDIR\data\obs-plugins\obs-browser\locale\*.*"
-    StrCpy $DataRoot "$INSTDIR\data\obs-plugins"
-  ${Else}
-    ${Locate} "$INSTDIR" "/L=D /M=obs-browser /G=1" "FoundBrowserData"
-  ${EndIf}
-  ; Without the browser plugin to go by, fall back to the classic layout.
-  ${If} $DllDir == ""
     StrCpy $DllDir "$INSTDIR\obs-plugins\64bit"
-  ${EndIf}
-  ${If} $DataRoot == ""
-    StrCpy $DataRoot "$INSTDIR\data\obs-plugins"
+    StrCpy $DataDir "$INSTDIR\data\obs-plugins\${ID}"
+    StrCpy $UninstDir "$DataDir"
   ${EndIf}
 FunctionEnd
 
@@ -173,10 +173,40 @@ Function DirLeave
   Call CheckObsClosed
 FunctionEnd
 
+; Removes copies left by older installers or manual installs in places OBS 33 ignores
+; or flags as legacy, so only one copy of the plugin exists.
+Function CleanOldCopies
+  ; 0.1.1 put the dll next to obs-browser.dll; read where from its uninstall.ini.
+  ReadINIStr $0 "$INSTDIR\data\obs-plugins\${ID}\uninstall.ini" "paths" "dll"
+  ${If} $0 != ""
+  ${AndIf} $0 != $DllDir
+    Delete "$0\${ID}.dll"
+    Delete "$0\${ID}.pdb"
+  ${EndIf}
+  Delete "$INSTDIR\core\obs-browser\${ID}.dll"
+  Delete "$INSTDIR\core\obs-browser\${ID}.pdb"
+  Delete "$INSTDIR\bin\64bit\${ID}.dll"
+  Delete "$INSTDIR\bin\64bit\${ID}.pdb"
+  ${If} $NewLayout == 1
+    Delete "$INSTDIR\obs-plugins\64bit\${ID}.dll"
+    Delete "$INSTDIR\obs-plugins\64bit\${ID}.pdb"
+    RMDir /r "$INSTDIR\data\obs-plugins\${ID}"
+    ; Portátil ignora ProgramData, e o instalado ignora <OBS>\plugins: não mexe na outra cópia.
+  ${Else}
+    ; OBS antigo: uma cópia manual em ProgramData seria carregada duas vezes.
+    ${If} ${FileExists} "$COMMONAPPDATA\obs-studio\plugins\${ID}\*.*"
+      MessageBox MB_YESNO|MB_ICONQUESTION "Encontrei outra cópia do plugin em:$\r$\n$COMMONAPPDATA\obs-studio\plugins\${ID}$\r$\n$\r$\nRemover essa cópia antiga para não carregar o plugin duas vezes?" IDNO keep_old
+      RMDir /r "$COMMONAPPDATA\obs-studio\plugins\${ID}"
+    keep_old:
+    ${EndIf}
+  ${EndIf}
+FunctionEnd
+
 Section "Plugin" SecMain
   SectionIn RO
-  DetailPrint "Plugin: $DllDir"
-  DetailPrint "Dados: $DataRoot\${ID}"
+  Call CleanOldCopies
+  DetailPrint "Plugin: $DllDir\${ID}.dll"
+  DetailPrint "Dados: $DataDir"
 
   ; Plugin
   SetOutPath "$DllDir"
@@ -184,30 +214,24 @@ Section "Plugin" SecMain
   File /nonfatal "${SRC}\bin\64bit\${ID}.pdb"
 
   ; Dados: limpa a versão anterior para não sobrar arquivo antigo
-  RMDir /r "$DataRoot\${ID}\locale"
-  RMDir /r "$DataRoot\${ID}\scrapers"
-  RMDir /r "$DataRoot\${ID}\web"
-  SetOutPath "$DataRoot\${ID}"
+  RMDir /r "$DataDir\locale"
+  RMDir /r "$DataDir\scrapers"
+  RMDir /r "$DataDir\web"
+  SetOutPath "$DataDir"
   File /r "${SRC}\data\*.*"
 
-  ; Uma cópia instalada manualmente em ProgramData seria carregada duas vezes.
-  ${If} ${FileExists} "$COMMONAPPDATA\obs-studio\plugins\${ID}\*.*"
-    MessageBox MB_YESNO|MB_ICONQUESTION "Encontrei outra cópia do plugin em:$\r$\n$COMMONAPPDATA\obs-studio\plugins\${ID}$\r$\n$\r$\nRemover essa cópia antiga para não carregar o plugin duas vezes?" IDNO keep_old
-    RMDir /r "$COMMONAPPDATA\obs-studio\plugins\${ID}"
-  keep_old:
-  ${EndIf}
-
   ; Desinstalador: guarda onde cada parte foi instalada
-  WriteINIStr "$DataRoot\${ID}\uninstall.ini" "paths" "obs" "$INSTDIR"
-  WriteINIStr "$DataRoot\${ID}\uninstall.ini" "paths" "dll" "$DllDir"
-  WriteUninstaller "$DataRoot\${ID}\uninstall.exe"
+  WriteINIStr "$UninstDir\uninstall.ini" "paths" "obs" "$INSTDIR"
+  WriteINIStr "$UninstDir\uninstall.ini" "paths" "dll" "$DllDir"
+  WriteINIStr "$UninstDir\uninstall.ini" "paths" "data" "$DataDir"
+  WriteUninstaller "$UninstDir\uninstall.exe"
   WriteRegStr HKLM "${UNINST_KEY}" "DisplayName" "${NAME} (plugin do OBS)"
   WriteRegStr HKLM "${UNINST_KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKLM "${UNINST_KEY}" "Publisher" "${PUBLISHER}"
   WriteRegStr HKLM "${UNINST_KEY}" "URLInfoAbout" "${URL}"
   WriteRegStr HKLM "${UNINST_KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKLM "${UNINST_KEY}" "DisplayIcon" "$ObsExe"
-  WriteRegStr HKLM "${UNINST_KEY}" "UninstallString" '"$DataRoot\${ID}\uninstall.exe"'
+  WriteRegStr HKLM "${UNINST_KEY}" "UninstallString" '"$UninstDir\uninstall.exe"'
   WriteRegDWORD HKLM "${UNINST_KEY}" "NoModify" 1
   WriteRegDWORD HKLM "${UNINST_KEY}" "NoRepair" 1
 SectionEnd
@@ -231,9 +255,14 @@ Section "Uninstall"
     StrCpy $1 "$0\obs-plugins\64bit"
   ${EndIf}
 
+  ReadINIStr $3 "$INSTDIR\uninstall.ini" "paths" "data"
+
   Delete "$1\${ID}.dll"
   Delete "$1\${ID}.pdb"
   SetOutPath "$TEMP"
+  ${If} $3 != ""
+    RMDir /r "$3"
+  ${EndIf}
   RMDir /r "$INSTDIR"
 
   ; Só apaga o registro se ele aponta para esta mesma pasta (pode haver OBS portátil + instalado)
